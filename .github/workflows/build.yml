@@ -1,4 +1,4 @@
-name: Build BLUE VPN SSH
+name: Build BLUE VPN SSH v2
 on: [workflow_dispatch]
 jobs:
   build:
@@ -7,29 +7,99 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with: {distribution: temurin, java-version: '17'}
-      - name: Add SSH engine to BLUE VPN
+      - name: Combine BLUE VPN + SSH engine
         run: |
           set -e
+          echo "=== JAVA FILES ==="; find app/src/main/java -type f
+          echo "=== MANIFEST ==="; cat app/src/main/AndroidManifest.xml
+          # Remove hidden form-app code, keep BLUE VPN files at java root
+          rm -rf app/src/main/java/com
           J=app/src/main/java
           mkdir -p $J app/src/main/jniLibs/arm64-v8a app/libs
           curl -L -o /tmp/t.zip https://github.com/xjasonlyu/tun2socks/releases/download/v2.5.2/tun2socks-linux-arm64.zip || true
           cd /tmp && unzip -o t.zip >/dev/null 2>&1 || true; cd -
           find /tmp -maxdepth 2 -name "*tun2socks*" -type f -exec cp {} app/src/main/jniLibs/arm64-v8a/libtun2socks.so \; || true
           chmod +x app/src/main/jniLibs/arm64-v8a/libtun2socks.so || true
-          ls -lh app/src/main/jniLibs/arm64-v8a/
           curl -L -o app/libs/jsch.jar https://repo1.maven.org/maven2/com/github/mwiede/jsch/0.2.21/jsch-0.2.21.jar
           grep -q "jsch" app/build.gradle || sed -i "s/dependencies {/dependencies {\n    implementation files('libs\/jsch.jar')/" app/build.gradle
+          # Force new version so Android installs as update
+          sed -i -E "s/versionCode [0-9]+/versionCode $GITHUB_RUN_NUMBER/" app/build.gradle || true
+          sed -i -E "s/versionName \"[^\"]*\"/versionName \"2.$GITHUB_RUN_NUMBER\"/" app/build.gradle || true
           cat > $J/AfricaVpnService.java <<'JAVA'
           package com.mrramsen.africavpn;
           import android.app.*;import android.content.*;import android.net.*;import android.os.*;import android.util.Log;import android.widget.Toast;
           import com.jcraft.jsch.*;import java.io.*;import java.net.*;import java.util.Properties;import javax.net.ssl.*;
           public class AfricaVpnService extends VpnService{
-           Thread th; volatile boolean run; ParcelFileDescriptor tun; Process proc; Session ses;
+           volatile boolean run; ParcelFileDescriptor tun; Process proc; Session ses;
            public int onStartCommand(Intent i,int f,int id){
             if(i!=null&&"STOP".equals(i.getAction())){stopAll();stopSelf();return START_NOT_STICKY;}
-            run=true; th=new Thread(this::engine); th.start(); return START_STICKY;}
-           void toast(String m){new Handler(Looper.getMainLooper()).post(()->Toast.makeText(this,m,Toast.LENGTH_LONG).show());Log.e("BLUE",m);}
+            run=true; new Thread(this::engine).start(); return START_STICKY;}
+           void toast(String m){new Handler(Looper.getMainLooper()).post(()->Toast.makeText(this,m,Toast.LENGTH_LONG).show());}
            void engine(){
             try{
              SharedPreferences s=getSharedPreferences("cfg",0);
-             String host=s.getString("server_host","").trim(), user=s.getString("server_user","").trim(), pass=s.getString("server_pass","");
+             String host=s.getString("server_host","").trim(),user=s.getString("server_user","").trim(),pass=s.getString("server_pass","");
+             String sni=s.getString("server_sni","").trim(); if(sni.isEmpty())sni=host;
+             String payload=s.getString("server_payload","");
+             int port=Integer.parseInt(s.getString("server_port","443").trim());
+             if(host.isEmpty()||user.isEmpty()){toast("Fill server in Servers page");return;}
+             toast("Connecting "+host+":"+port);
+             ses=new JSch().getSession(user,host,port); ses.setPassword(pass);
+             Properties c=new Properties(); c.put("StrictHostKeyChecking","no"); ses.setConfig(c);
+             ses.setSocketFactory(new SocketFactory(){
+              public Socket createSocket(String h,int p)throws IOException{
+               Socket raw=new Socket(); protect(raw); raw.connect(new InetSocketAddress(h,p),15000);
+               if(!payload.isEmpty()){String pl=payload.replace("[host]",sni).replace("[crlf]","\r\n").replace("\\r\\n","\r\n");
+                raw.getOutputStream().write(pl.getBytes()); raw.getOutputStream().flush(); try{Thread.sleep(500);}catch(Exception e){}}
+               if(port==443){SSLSocket ssl=(SSLSocket)((SSLSocketFactory)SSLSocketFactory.getDefault()).createSocket(raw,h,p,true);
+                SSLParameters pa=ssl.getSSLParameters(); pa.setServerNames(java.util.Collections.singletonList(new SNIHostName(sni))); ssl.setSSLParameters(pa);
+                ssl.startHandshake(); return ssl;}
+               return raw;}
+              public InputStream getInputStream(Socket s)throws IOException{return s.getInputStream();}
+              public OutputStream getOutputStream(Socket s)throws IOException{return s.getOutputStream();}
+             });
+             ses.connect(20000); ses.setPortForwardingL(1080,"127.0.0.1",1080);
+             toast("SSH connected, starting tunnel");
+             Builder b=new Builder(); b.setSession("BLUE VPN"); b.setMtu(1500);
+             b.addAddress("10.0.0.2",24); b.addRoute("0.0.0.0",0); b.addDnsServer("8.8.8.8");
+             try{b.addDisallowedApplication(getPackageName());}catch(Exception e){}
+             tun=b.establish(); if(tun==null){toast("VPN permission denied");return;}
+             proc=new ProcessBuilder(getApplicationInfo().nativeLibraryDir+"/libtun2socks.so","-device","fd://"+tun.getFd(),"-proxy","socks5://127.0.0.1:1080").redirectErrorStream(true).start();
+             toast("BLUE VPN Connected");
+             BufferedReader r=new BufferedReader(new InputStreamReader(proc.getInputStream())); String l;
+             while(run&&(l=r.readLine())!=null)Log.e("TUN",l);
+            }catch(Exception e){toast("Error: "+e); getSharedPreferences("cfg",0).edit().putBoolean("connected",false).apply();}
+           }
+           void stopAll(){run=false;try{if(proc!=null)proc.destroy();}catch(Exception e){}try{if(ses!=null)ses.disconnect();}catch(Exception e){}try{if(tun!=null)tun.close();}catch(Exception e){}
+            getSharedPreferences("cfg",0).edit().putBoolean("connected",false).apply();}
+           public void onDestroy(){stopAll();super.onDestroy();}
+          }
+          JAVA
+          python3 - <<'PY'
+          import re
+          # Manifest: force BLUE VPN MainActivity full name
+          p='app/src/main/AndroidManifest.xml'; x=open(p).read()
+          x=x.replace('android:name=".MainActivity"','android:name="com.mrramsen.africavpn.MainActivity"')
+          x=x.replace('android:name=".AfricaVpnService"','android:name="com.mrramsen.africavpn.AfricaVpnService"')
+          for perm in ['android.permission.INTERNET','android.permission.FOREGROUND_SERVICE']:
+              if perm not in x: x=x.replace('<application',f'<uses-permission android:name="{perm}"/>\n    <application',1)
+          if 'AfricaVpnService' not in x:
+              x=x.replace('</application>','<service android:name="com.mrramsen.africavpn.AfricaVpnService" android:permission="android.permission.BIND_VPN_SERVICE" android:exported="true"><intent-filter><action android:name="android.net.VpnService"/></intent-filter></service></application>')
+          open(p,'w').write(x); print(x)
+          # MainActivity CONNECT patch, only if not already patched
+          p='app/src/main/java/MainActivity.java'; x=open(p).read()
+          if 'AfricaVpnService' not in x:
+              new='''power.setOnClickListener(v->{boolean on=s.getBoolean("connected",false);if(!on){Intent i=VpnService.prepare(this);if(i!=null){startActivityForResult(i,1);}else{startService(new Intent(this,AfricaVpnService.class));s.edit().putBoolean("connected",true).apply();start=System.currentTimeMillis();Toast.makeText(this,"BLUE VPN Connecting...",Toast.LENGTH_SHORT).show();}}else{Intent st=new Intent(this,AfricaVpnService.class);st.setAction("STOP");startService(st);s.edit().putBoolean("connected",false).apply();time.setText("00:00:00");Toast.makeText(this,"BLUE VPN Disconnected",Toast.LENGTH_SHORT).show();}refresh();});'''
+              x2=re.sub(r'power\.setOnClickListener\(v->\{.*?refresh\(\);\}\);',new,x,flags=re.S)
+              assert x2!=x,"CONNECT not found"; x=x2
+          if 'onActivityResult' not in x:
+              x=x.replace('protected void onResume()','protected void onActivityResult(int q,int r,Intent d){super.onActivityResult(q,r,d);if(q==1&&r==RESULT_OK){startService(new Intent(this,AfricaVpnService.class));getSharedPreferences("cfg",0).edit().putBoolean("connected",true).apply();start=System.currentTimeMillis();refresh();}}\n protected void onResume()',1)
+          open(p,'w').write(x); print("BLUE VPN + engine combined")
+          PY
+      - name: Build
+        run: |
+          chmod +x gradlew || true
+          ./gradlew assembleDebug --stacktrace
+          ls -lh app/build/outputs/apk/debug/
+      - uses: actions/upload-artifact@v4
+        with: {name: BLUE-VPN-v2, path: app/build/outputs/apk/debug/*.apk}
