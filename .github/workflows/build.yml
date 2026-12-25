@@ -58,7 +58,7 @@ jobs:
              public OutputStream getOutputStream(Socket s)throws IOException{return s.getOutputStream();}
             });
             session.connect(20000);
-            session.setPortForwardingL("127.0.0.1",1080);
+            session.setPortForwardingL("1080");
            }
            public static void stop(){try{if(session!=null)session.disconnect();}catch(Exception e){} session=null;}
           }''')
@@ -127,7 +127,6 @@ jobs:
           if 'android.permission.INTERNET' not in s:
               s=s.replace('<application','<uses-permission android:name="android.permission.INTERNET"/><application',1)
           open(m,'w').write(s)
-          print(s)
           PY
       - uses: gradle/actions/setup-gradle@v3
       - run: |
