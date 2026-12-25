@@ -13,23 +13,21 @@ jobs:
       run: |
         set -e
         find app/src/main/java -type f
-        rm -rf app/src/main/java/com
-        J=app/src/main/java
-        mkdir -p $J
-        mkdir -p app/libs
+        J=app/src/main/java/com/mrramsen/africavpn
+        mkdir -p $J app/libs
         mkdir -p app/src/main/jniLibs/arm64-v8a
         U=https://github.com/xjasonlyu
         U=$U/tun2socks/releases/download
         U=$U/v2.5.2/tun2socks-linux-arm64.zip
-        curl -L -o /tmp/t.zip $U || true
-        cd /tmp
-        unzip -o t.zip || true
-        cd -
-        find /tmp -maxdepth 2 -type f \
+        mkdir -p /tmp/work
+        curl -L -o /tmp/work/t.zip $U
+        unzip -o /tmp/work/t.zip -d /tmp/work
+        ls -R /tmp/work
+        find /tmp/work -type f \
           -name "*tun2socks*" \
           -exec cp {} \
-          app/src/main/jniLibs/arm64-v8a/libtun2socks.so \; || true
-        chmod +x app/src/main/jniLibs/arm64-v8a/* || true
+          app/src/main/jniLibs/arm64-v8a/libtun2socks.so \;
+        chmod +x app/src/main/jniLibs/arm64-v8a/libtun2socks.so
         M=https://repo1.maven.org/maven2
         M=$M/com/github/mwiede/jsch
         M=$M/0.2.21/jsch-0.2.21.jar
@@ -212,17 +210,9 @@ jobs:
         }
         JAVA
         python3 - <<'PY'
-        import re
+        import re,glob
         p='app/src/main/AndroidManifest.xml'
         x=open(p).read()
-        x=x.replace(
-         'android:name=".MainActivity"',
-         'android:name="com.mrramsen.'
-         'africavpn.MainActivity"')
-        x=x.replace(
-         'android:name=".AfricaVpnService"',
-         'android:name="com.mrramsen.'
-         'africavpn.AfricaVpnService"')
         for q in ['INTERNET',
           'FOREGROUND_SERVICE']:
          perm='android.permission.'+q
@@ -233,8 +223,7 @@ jobs:
            '\n<application',1)
         if 'AfricaVpnService' not in x:
          svc=('<service android:name='
-          '"com.mrramsen.africavpn.'
-          'AfricaVpnService" '
+          '".AfricaVpnService" '
           'android:permission='
           '"android.permission.'
           'BIND_VPN_SERVICE" '
@@ -246,14 +235,20 @@ jobs:
          x=x.replace('</application>',
           svc+'</application>')
         open(p,'w').write(x)
-        p='app/src/main/java/MainActivity.java'
+        files=glob.glob(
+         'app/src/main/java/**/MainActivity.java',
+         recursive=True)
+        print(files)
+        p=files[0]
         x=open(p).read()
+        print(x[:2000])
         if 'AfricaVpnService' not in x:
          n=('power.setOnClickListener(v->{'
           'boolean on=s.getBoolean('
           '"connected",false);'
           'if(!on){Intent i='
-          'VpnService.prepare(this);'
+          'android.net.VpnService'
+          '.prepare(this);'
           'if(i!=null){'
           'startActivityForResult(i,1);'
           '}else{startService(new Intent('
@@ -273,7 +268,7 @@ jobs:
           r'power\.setOnClickListener'
           r'\(v->\{.*?refresh\(\);\}\);',
           n,x,flags=re.S)
-         assert x2!=x
+         assert x2!=x, 'power not found'
          x=x2
         if 'onActivityResult' not in x:
          n=('protected void '
