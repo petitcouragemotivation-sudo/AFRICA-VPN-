@@ -1,5 +1,3 @@
-
-          
      name: Build APK
 on: [push, workflow_dispatch]
 jobs:
@@ -20,14 +18,53 @@ jobs:
           mkdir -p $GITHUB_WORKSPACE/app/src/main/java/hev/htproxy
           cp jni/android/hev/htproxy/*.java $GITHUB_WORKSPACE/app/src/main/java/hev/htproxy/
           sed -i 's/private static native/public static native/g' $GITHUB_WORKSPACE/app/src/main/java/hev/htproxy/TProxyService.java
-          grep -n TProxy $GITHUB_WORKSPACE/app/src/main/java/hev/htproxy/TProxyService.java
-      - name: Write AfricaVPN code
+      - name: Write AfricaVPN SSH engine
         run: |
           python3 - << 'PY'
           import os
+          g='app/build.gradle'
+          if os.path.exists(g):
+              s=open(g).read()
+              if 'jsch' not in s: s+="\ndependencies { implementation 'com.github.mwiede:jsch:0.2.21' }\n"
+              open(g,'w').write(s)
+          for f in ['settings.gradle','settings.gradle.kts']:
+              if os.path.exists(f):
+                  s=open(f).read()
+                  if 'mavenCentral' not in s:
+                      s=s.replace('repositories {','repositories {\n        mavenCentral()',1)
+                      open(f,'w').write(s)
           base='app/src/main/java/com/africavpn'; os.makedirs(base,exist_ok=True)
           for f in os.listdir('app/src/main/java'):
               if f.endswith('.java'): os.remove('app/src/main/java/'+f)
+          open(base+'/SshEngine.java','w').write(r'''
+          package com.africavpn;
+          import android.net.VpnService;
+          import com.jcraft.jsch.*;
+          import java.io.*; import java.net.*; import java.util.Properties;
+          public class SshEngine{
+           static Session session;
+           public static void start(final VpnService vpn,String host,int port,String user,String pass)throws Exception{
+            JSch jsch=new JSch();
+            session=jsch.getSession(user,host,port);
+            session.setPassword(pass);
+            Properties p=new Properties();
+            p.put("StrictHostKeyChecking","no");
+            session.setConfig(p);
+            session.setSocketFactory(new SocketFactory(){
+             public Socket createSocket(String h,int po)throws IOException{
+              Socket s=new Socket(); vpn.protect(s); s.connect(new InetSocketAddress(h,po),15000); return s;}
+             public Socket createSocket(String h,int po,InetAddress lh,int lp)throws IOException{
+              Socket s=new Socket(); vpn.protect(s); s.bind(new InetSocketAddress(lh,lp));
+              s.connect(new InetSocketAddress(h,po),15000); return s;}
+             public InputStream getInputStream(Socket s)throws IOException{return s.getInputStream();}
+             public OutputStream getOutputStream(Socket s)throws IOException{return s.getOutputStream();}
+            });
+            session.connect(20000);
+            session.setPortForwardingL("127.0.0.1",1080);
+           }
+           public static void stop(){try{if(session!=null)session.disconnect();}catch(Exception e){} session=null;}
+           public static boolean isConnected(){return session!=null&&session.isConnected();}
+          }''')
           open(base+'/MainActivity.java','w').write(r'''
           package com.africavpn;
           import android.app.Activity; import android.content.Intent; import android.net.VpnService; import android.os.Bundle;
@@ -53,22 +90,31 @@ jobs:
           import android.content.Intent; import android.net.VpnService; import android.os.ParcelFileDescriptor;
           import java.io.*; import hev.htproxy.TProxyService;
           public class AfricaVpnService extends VpnService{
-           ParcelFileDescriptor fd;
-           public int onStartCommand(Intent i,int f,int id){
+           ParcelFileDescriptor fd; Thread thread;
+           public int onStartCommand(final Intent i,int f,int id){
             if(i!=null&&"STOP".equals(i.getAction())){stop();return START_NOT_STICKY;}
-            try{String host=i.getStringExtra("host");int port=Integer.parseInt(i.getStringExtra("port"));
+            thread=new Thread(()->{try{
+             String proto=i.getStringExtra("proto"),host=i.getStringExtra("host");
+             int port=Integer.parseInt(i.getStringExtra("port"));
              String user=i.getStringExtra("user"),pass=i.getStringExtra("pass");
+             String socksHost=host; int socksPort=port; String socksUser=user,socksPass=pass;
+             if(proto!=null&&proto.startsWith("SSH")){
+              SshEngine.start(this,host,port,user,pass);
+              socksHost="127.0.0.1"; socksPort=1080; socksUser=""; socksPass="";
+             }
              fd=new Builder().setSession("AfricaVPN").addAddress("10.0.0.2",32).addRoute("0.0.0.0",0)
               .addDnsServer("8.8.8.8").setMtu(1500).establish();
              File cfg=new File(getFilesDir(),"hev.yml");
-             String y="tunnel:\n  mtu: 1500\nsocks5:\n  address: "+host+"\n  port: "+port+"\n";
-             if(user!=null&&!user.isEmpty())y+="  username: '"+user+"'\n  password: '"+pass+"'\n";
+             String y="tunnel:\n  mtu: 1500\nsocks5:\n  address: "+socksHost+"\n  port: "+socksPort+"\n";
+             if(socksUser!=null&&!socksUser.isEmpty())y+="  username: '"+socksUser+"'\n  password: '"+socksPass+"'\n";
              y+="  udp: 'udp'\n";
              FileWriter w=new FileWriter(cfg);w.write(y);w.close();
              TProxyService.TProxyStartService(cfg.getAbsolutePath(),fd.getFd());
-            }catch(Exception e){e.printStackTrace();}
+            }catch(Exception e){e.printStackTrace();}});
+            thread.start();
             return START_STICKY;}
            void stop(){try{TProxyService.TProxyStopService();}catch(Exception e){}
+            SshEngine.stop();
             try{if(fd!=null)fd.close();}catch(Exception e){}stopSelf();}
            public void onDestroy(){stop();}
           }''')
@@ -93,6 +139,11 @@ jobs:
           open(m,'w').write(s)
           PY
       - uses: gradle/actions/setup-gradle@v3
-      - run: gradle assembleDebug --stacktrace
+      - run: |
+          set +e
+          gradle assembleDebug > /tmp/log.txt 2>&1
+          code=$?
+          grep -A 15 "What went wrong" /tmp/log.txt
+          exit $code
       - uses: actions/upload-artifact@v4
-        with: {name: AfricaVPN-APK, path: app/build/outputs/apk/debug/*.apk}      
+        with: {name: AfricaVPN-APK, path: app/build/outputs/apk/debug/*.apk} 
