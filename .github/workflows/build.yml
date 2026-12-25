@@ -1,0 +1,304 @@
+name: Build BLUE VPN SSH v2
+on: [workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-java@v4
+      with:
+        distribution: temurin
+        java-version: '17'
+    - name: Combine app + SSH
+      run: |
+        set -e
+        find app/src/main/java -type f
+        rm -rf app/src/main/java/com
+        J=app/src/main/java
+        mkdir -p $J
+        mkdir -p app/libs
+        mkdir -p app/src/main/jniLibs/arm64-v8a
+        U=https://github.com/xjasonlyu
+        U=$U/tun2socks/releases/download
+        U=$U/v2.5.2/tun2socks-linux-arm64.zip
+        curl -L -o /tmp/t.zip $U || true
+        cd /tmp
+        unzip -o t.zip || true
+        cd -
+        find /tmp -maxdepth 2 -type f \
+          -name "*tun2socks*" \
+          -exec cp {} \
+          app/src/main/jniLibs/arm64-v8a/libtun2socks.so \; || true
+        chmod +x app/src/main/jniLibs/arm64-v8a/* || true
+        M=https://repo1.maven.org/maven2
+        M=$M/com/github/mwiede/jsch
+        M=$M/0.2.21/jsch-0.2.21.jar
+        curl -L -o app/libs/jsch.jar $M
+        grep -q jsch app/build.gradle || \
+        sed -i "s/dependencies {/dependencies {\n implementation files('libs\/jsch.jar')/" \
+          app/build.gradle
+        cat > $J/AfricaVpnService.java <<'JAVA'
+        package com.mrramsen.africavpn;
+        import android.content.*;
+        import android.net.*;
+        import android.os.*;
+        import android.widget.Toast;
+        import com.jcraft.jsch.*;
+        import java.io.*;
+        import java.net.*;
+        import java.util.*;
+        import javax.net.ssl.*;
+        public class AfricaVpnService
+          extends VpnService {
+         volatile boolean run;
+         ParcelFileDescriptor tun;
+         Process proc; Session ses;
+         public int onStartCommand(
+           Intent i,int f,int id){
+          if(i!=null &&
+            "STOP".equals(i.getAction())){
+           stopAll(); stopSelf();
+           return START_NOT_STICKY;
+          }
+          run=true;
+          new Thread(this::engine).start();
+          return START_STICKY;
+         }
+         void toast(String m){
+          new Handler(
+           Looper.getMainLooper()).post(
+           ()->Toast.makeText(this,m,
+           Toast.LENGTH_LONG).show());
+         }
+         void engine(){
+          try{
+           SharedPreferences s=
+            getSharedPreferences("cfg",0);
+           String host=s.getString(
+            "server_host","").trim();
+           String user=s.getString(
+            "server_user","").trim();
+           String pass=s.getString(
+            "server_pass","");
+           String sni=s.getString(
+            "server_sni","").trim();
+           if(sni.isEmpty()) sni=host;
+           String payload=s.getString(
+            "server_payload","");
+           int port=Integer.parseInt(
+            s.getString(
+            "server_port","443").trim());
+           if(host.isEmpty()||
+              user.isEmpty()){
+            toast("Fill server first");
+            return;
+           }
+           toast("Connecting "+host);
+           ses=new JSch().getSession(
+            user,host,port);
+           ses.setPassword(pass);
+           Properties c=new Properties();
+           c.put("StrictHostKeyChecking",
+            "no");
+           ses.setConfig(c);
+           final String fsni=sni;
+           final String fpay=payload;
+           final int fport=port;
+           ses.setSocketFactory(
+            new SocketFactory(){
+            public Socket createSocket(
+              String h,int p)
+              throws IOException{
+             Socket raw=new Socket();
+             protect(raw);
+             raw.connect(
+              new InetSocketAddress(h,p),
+              15000);
+             if(!fpay.isEmpty()){
+              String pl=fpay
+               .replace("[host]",fsni)
+               .replace("[crlf]","\r\n")
+               .replace("\\r\\n","\r\n");
+              raw.getOutputStream()
+               .write(pl.getBytes());
+              raw.getOutputStream()
+               .flush();
+              try{Thread.sleep(500);}
+              catch(Exception e){}
+             }
+             if(fport==443){
+              SSLSocketFactory f=
+               (SSLSocketFactory)
+               SSLSocketFactory
+               .getDefault();
+              SSLSocket ssl=(SSLSocket)
+               f.createSocket(
+               raw,h,p,true);
+              SSLParameters pa=
+               ssl.getSSLParameters();
+              pa.setServerNames(
+               Collections.singletonList(
+               new SNIHostName(fsni)));
+              ssl.setSSLParameters(pa);
+              ssl.startHandshake();
+              return ssl;
+             }
+             return raw;
+            }
+            public InputStream
+              getInputStream(Socket s)
+              throws IOException{
+             return s.getInputStream();
+            }
+            public OutputStream
+              getOutputStream(Socket s)
+              throws IOException{
+             return s.getOutputStream();
+            }
+           });
+           ses.connect(20000);
+           ses.setPortForwardingL(
+            1080,"127.0.0.1",1080);
+           toast("SSH connected");
+           Builder b=new Builder();
+           b.setSession("BLUE VPN");
+           b.setMtu(1500);
+           b.addAddress("10.0.0.2",24);
+           b.addRoute("0.0.0.0",0);
+           b.addDnsServer("8.8.8.8");
+           try{
+            b.addDisallowedApplication(
+             getPackageName());
+           }catch(Exception e){}
+           tun=b.establish();
+           if(tun==null){
+            toast("VPN denied");
+            return;
+           }
+           String lib=getApplicationInfo()
+            .nativeLibraryDir;
+           proc=new ProcessBuilder(
+            lib+"/libtun2socks.so",
+            "-device",
+            "fd://"+tun.getFd(),
+            "-proxy",
+            "socks5://127.0.0.1:1080")
+            .redirectErrorStream(true)
+            .start();
+           toast("BLUE VPN Connected");
+           BufferedReader r=
+            new BufferedReader(
+            new InputStreamReader(
+            proc.getInputStream()));
+           String l;
+           while(run &&
+             (l=r.readLine())!=null){}
+          }catch(Exception e){
+           toast("Error: "+e);
+          }
+         }
+         void stopAll(){
+          run=false;
+          try{proc.destroy();}
+          catch(Exception e){}
+          try{ses.disconnect();}
+          catch(Exception e){}
+          try{tun.close();}
+          catch(Exception e){}
+         }
+         public void onDestroy(){
+          stopAll(); super.onDestroy();
+         }
+        }
+        JAVA
+        python3 - <<'PY'
+        import re
+        p='app/src/main/AndroidManifest.xml'
+        x=open(p).read()
+        x=x.replace(
+         'android:name=".MainActivity"',
+         'android:name="com.mrramsen.'
+         'africavpn.MainActivity"')
+        x=x.replace(
+         'android:name=".AfricaVpnService"',
+         'android:name="com.mrramsen.'
+         'africavpn.AfricaVpnService"')
+        for q in ['INTERNET',
+          'FOREGROUND_SERVICE']:
+         perm='android.permission.'+q
+         if perm not in x:
+          x=x.replace('<application',
+           '<uses-permission '
+           'android:name="'+perm+'"/>'
+           '\n<application',1)
+        if 'AfricaVpnService' not in x:
+         svc=('<service android:name='
+          '"com.mrramsen.africavpn.'
+          'AfricaVpnService" '
+          'android:permission='
+          '"android.permission.'
+          'BIND_VPN_SERVICE" '
+          'android:exported="true">'
+          '<intent-filter><action '
+          'android:name='
+          '"android.net.VpnService"/>'
+          '</intent-filter></service>')
+         x=x.replace('</application>',
+          svc+'</application>')
+        open(p,'w').write(x)
+        p='app/src/main/java/MainActivity.java'
+        x=open(p).read()
+        if 'AfricaVpnService' not in x:
+         n=('power.setOnClickListener(v->{'
+          'boolean on=s.getBoolean('
+          '"connected",false);'
+          'if(!on){Intent i='
+          'VpnService.prepare(this);'
+          'if(i!=null){'
+          'startActivityForResult(i,1);'
+          '}else{startService(new Intent('
+          'this,AfricaVpnService.class));'
+          's.edit().putBoolean('
+          '"connected",true).apply();'
+          'start=System.currentTimeMillis();'
+          '}}else{Intent st=new Intent('
+          'this,AfricaVpnService.class);'
+          'st.setAction("STOP");'
+          'startService(st);'
+          's.edit().putBoolean('
+          '"connected",false).apply();'
+          'time.setText("00:00:00");}'
+          'refresh();});')
+         x2=re.sub(
+          r'power\.setOnClickListener'
+          r'\(v->\{.*?refresh\(\);\}\);',
+          n,x,flags=re.S)
+         assert x2!=x
+         x=x2
+        if 'onActivityResult' not in x:
+         n=('protected void '
+          'onActivityResult(int q,int r,'
+          'Intent d){'
+          'super.onActivityResult(q,r,d);'
+          'if(q==1&&r==RESULT_OK){'
+          'startService(new Intent(this,'
+          'AfricaVpnService.class));'
+          'getSharedPreferences("cfg",0)'
+          '.edit().putBoolean('
+          '"connected",true).apply();'
+          'start=System.currentTimeMillis();'
+          'refresh();}}\n')
+         x=x.replace(
+          'protected void onResume()',
+          n+'protected void onResume()',1)
+        open(p,'w').write(x)
+        print('combined ok')
+        PY
+    - name: Build APK
+      run: |
+        chmod +x gradlew || true
+        ./gradlew assembleDebug --stacktrace
+    - uses: actions/upload-artifact@v4
+      with:
+        name: BLUE-VPN-v2
+        path: app/build/outputs/apk/debug/*.apk
