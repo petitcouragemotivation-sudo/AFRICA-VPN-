@@ -12,7 +12,6 @@ jobs:
     - name: Combine app + SSH
       run: |
         set -e
-        find app/src/main/java -type f
         J=app/src/main/java/com/mrramsen/africavpn
         mkdir -p $J app/libs
         mkdir -p app/src/main/jniLibs/arm64-v8a
@@ -22,7 +21,6 @@ jobs:
         mkdir -p /tmp/work
         curl -L -o /tmp/work/t.zip $U
         unzip -o /tmp/work/t.zip -d /tmp/work
-        ls -R /tmp/work
         find /tmp/work -type f \
           -name "*tun2socks*" \
           -exec cp {} \
@@ -238,13 +236,16 @@ jobs:
         files=glob.glob(
          'app/src/main/java/**/MainActivity.java',
          recursive=True)
-        print(files)
-        p=files[0]
-        x=open(p).read()
-        print(x[:2000])
-        if 'AfricaVpnService' not in x:
-         n=('power.setOnClickListener(v->{'
-          'boolean on=s.getBoolean('
+        p=files[0]; x=open(p).read()
+        for line in x.splitlines():
+         if 'power' in line:
+          print('POWER:',line)
+        if 'SSH_OVERRIDE' not in x:
+         code=('/*SSH_OVERRIDE*/'
+          'power.setOnClickListener(v->{'
+          'android.content.SharedPreferences sp='
+          'getSharedPreferences("cfg",0);'
+          'boolean on=sp.getBoolean('
           '"connected",false);'
           'if(!on){Intent i='
           'android.net.VpnService'
@@ -253,22 +254,22 @@ jobs:
           'startActivityForResult(i,1);'
           '}else{startService(new Intent('
           'this,AfricaVpnService.class));'
-          's.edit().putBoolean('
+          'sp.edit().putBoolean('
           '"connected",true).apply();'
           'start=System.currentTimeMillis();'
           '}}else{Intent st=new Intent('
           'this,AfricaVpnService.class);'
           'st.setAction("STOP");'
           'startService(st);'
-          's.edit().putBoolean('
+          'sp.edit().putBoolean('
           '"connected",false).apply();'
           'time.setText("00:00:00");}'
           'refresh();});')
          x2=re.sub(
-          r'power\.setOnClickListener'
-          r'\(v->\{.*?refresh\(\);\}\);',
-          n,x,flags=re.S)
-         assert x2!=x, 'power not found'
+          r'(protected void onResume\(\)\s*\{'
+          r'\s*super\.onResume\(\);)',
+          r'\1'+code,x,count=1)
+         assert x2!=x,'onResume not found'
          x=x2
         if 'onActivityResult' not in x:
          n=('protected void '
