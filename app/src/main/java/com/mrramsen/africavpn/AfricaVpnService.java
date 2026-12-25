@@ -1,82 +1,125 @@
 package com.mrramsen.africavpn;
-import android.content.*;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.content.Intent;
 import android.net.VpnService;
+import android.os.Build;
 import android.os.ParcelFileDescriptor;
 import android.util.Log;
-import com.jcraft.jsch.*;
-import java.io.*;
-import java.net.*;
-import java.security.cert.X509Certificate;
-import java.util.*;
-import javax.net.ssl.*;
+
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.nio.ByteBuffer;
+
 public class AfricaVpnService extends VpnService {
-    ParcelFileDescriptor tun;
-    Session session;
-    Thread thread;
-    public int onStartCommand(Intent i,int f,int id){
-        thread=new Thread(this::runVpn);thread.start();
+
+    private static final String TAG = "AfricaVPN";
+    private static final String CHANNEL_ID = "africa_vpn_channel";
+    private ParcelFileDescriptor vpnInterface;
+    private Thread vpnThread;
+    private volatile boolean isRunning = false;
+
+    @Override
+    public int onStartCommand(Intent intent, int flags, int startId) {
+        if (intent != null && "STOP".equals(intent.getAction())) {
+            stopVpn();
+            return START_NOT_STICKY;
+        }
+        startVpn();
         return START_STICKY;
     }
-    void runVpn(){
-        try{
-            SharedPreferences s=getSharedPreferences("cfg",0);
-            String host=s.getString("host","").trim();
-            int port=Integer.parseInt(s.getString("port","443").trim());
-            String user=s.getString("user","").trim();
-            String pass=s.getString("pass","").trim();
-            String sni=s.getString("sni","").trim();
-            JSch jsch=new JSch();
-            session=jsch.getSession(user,host,port);
-            session.setPassword(pass);
-            Properties p=new Properties();
-            p.put("StrictHostKeyChecking","no");
-            session.setConfig(p);
-            session.setSocketFactory(new SocketFactory(){
-                public Socket createSocket(String h,int po)throws IOException{
-                    return tlsSocket(host,port,sni);
-                }
-                public InputStream getInputStream(Socket so)throws IOException{return so.getInputStream();}
-                public OutputStream getOutputStream(Socket so)throws IOException{return so.getOutputStream();}
-            });
-            session.connect(20000);
-            session.setPortForwardingL(1080,"127.0.0.1",1080);
-            tun=new Builder().setSession("Africa VPN")
-                .addAddress("10.0.0.2",24)
-                .addDnsServer("8.8.8.8")
-                .addRoute("0.0.0.0",0)
-                .setMtu(1500).establish();
-            Log.i("AfricaVPN","SSH-TLS connected");
-            byte[] buf=new byte[32767];
-            InputStream in=new FileInputStream(tun.getFileDescriptor());
-            while(tun!=null && in.read(buf)>0){}
-        }catch(Exception e){
-            Log.e("AfricaVPN","Error",e);stopSelf();
+
+    private void startVpn() {
+        if (isRunning) return;
+
+        createNotificationChannel();
+        Notification notification = new Notification.Builder(this, CHANNEL_ID)
+                .setContentTitle("Africa VPN")
+                .setContentText("VPN is connected")
+                .setSmallIcon(android.R.drawable.ic_lock_lock)
+                .build();
+        startForeground(1, notification);
+
+        try {
+            Builder builder = new Builder();
+            builder.setSession("AfricaVPN");
+            builder.addAddress("10.0.0.2", 32);
+            builder.addRoute("0.0.0.0", 0);
+            builder.addDnsServer("8.8.8.8");
+            builder.addDnsServer("8.8.4.4");
+            builder.setMtu(1500);
+            builder.setBlocking(true);
+
+            vpnInterface = builder.establish();
+            if (vpnInterface == null) {
+                Log.e(TAG, "Failed to establish VPN");
+                stopSelf();
+                return;
+            }
+
+            isRunning = true;
+            vpnThread = new Thread(this::runVpn, "AfricaVPN-Thread");
+            vpnThread.start();
+            Log.i(TAG, "VPN started");
+
+        } catch (Exception e) {
+            Log.e(TAG, "Error starting VPN", e);
+            stopVpn();
         }
     }
-    Socket tlsSocket(String host,int port,String sni)throws IOException{
-        try{
-            TrustManager[] tm={new X509TrustManager(){
-                public void checkClientTrusted(X509Certificate[] c,String a){}
-                public void checkServerTrusted(X509Certificate[] c,String a){}
-                public X509Certificate[] getAcceptedIssuers(){return new X509Certificate[0];}
-            }};
-            SSLContext ctx=SSLContext.getInstance("TLS");
-            ctx.init(null,tm,null);
-            SSLSocket so=(SSLSocket)ctx.getSocketFactory().createSocket();
-            protect(so);
-            so.connect(new InetSocketAddress(host,port),20000);
-            if(!sni.isEmpty()){
-                SSLParameters par=so.getSSLParameters();
-                par.setServerNames(Collections.singletonList(new SNIHostName(sni)));
-                so.setSSLParameters(par);
+
+    private void runVpn() {
+        try (FileInputStream in = new FileInputStream(vpnInterface.getFileDescriptor())) {
+            ByteBuffer buffer = ByteBuffer.allocate(32767);
+            while (isRunning) {
+                int length = in.read(buffer.array());
+                if (length > 0) {
+                    buffer.clear();
+                }
             }
-            so.startHandshake();
-            return so;
-        }catch(Exception e){throw new IOException(e);}
+        } catch (IOException e) {
+            if (isRunning) Log.e(TAG, "VPN read error", e);
+        }
     }
-    public void onDestroy(){
-        try{if(tun!=null)tun.close();}catch(Exception e){}
-        if(session!=null)session.disconnect();
-        tun=null;super.onDestroy();
+
+    private void stopVpn() {
+        isRunning = false;
+        try {
+            if (vpnInterface != null) {
+                vpnInterface.close();
+                vpnInterface = null;
+            }
+        } catch (IOException e) {
+            Log.e(TAG, "Error closing VPN", e);
+        }
+        stopForeground(true);
+        stopSelf();
+        Log.i(TAG, "VPN stopped");
+    }
+
+    private void createNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            NotificationChannel channel = new NotificationChannel(
+                    CHANNEL_ID,
+                    "Africa VPN",
+                    NotificationManager.IMPORTANCE_LOW
+            );
+            NotificationManager manager = getSystemService(NotificationManager.class);
+            if (manager != null) manager.createNotificationChannel(channel);
+        }
+    }
+
+    @Override
+    public void onDestroy() {
+        stopVpn();
+        super.onDestroy();
+    }
+
+    @Override
+    public void onRevoke() {
+        stopVpn();
+        super.onRevoke();
     }
 }
