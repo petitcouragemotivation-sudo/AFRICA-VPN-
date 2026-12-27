@@ -18,6 +18,7 @@ jobs:
         unzip -o /tmp/t.zip -d /tmp/work
         find /tmp/work -type f -name "*tun2socks*" -exec cp {} app/src/main/jniLibs/arm64-v8a/libtun2socks.so \;
         chmod +x app/src/main/jniLibs/arm64-v8a/libtun2socks.so
+        ls -lh app/src/main/jniLibs/arm64-v8a/
         curl -L -o app/libs/jsch.jar https://repo1.maven.org/maven2/com/github/mwiede/jsch/0.2.21/jsch-0.2.21.jar
         grep -q jsch app/build.gradle || sed -i "s/dependencies {/dependencies {\n implementation files('libs\/jsch.jar')/" app/build.gradle
         cat > $J/MainActivity.java <<'JAVA'
@@ -146,11 +147,12 @@ jobs:
           b.addAddress("10.0.0.2",24);b.addRoute("0.0.0.0",0);b.addDnsServer("8.8.8.8");
           try{b.addDisallowedApplication(getPackageName());}catch(Exception e){}
           tun=b.establish();if(tun==null){toast("VPN denied");return;}
-          String lib=getApplicationInfo().nativeLibraryDir;
-          proc=new ProcessBuilder(lib+"/libtun2socks.so","-device","fd://"+tun.getFd(),"-proxy",proxy).redirectErrorStream(true).start();
+          String lib=getApplicationInfo().nativeLibraryDir+"/libtun2socks.so";
+          toast("Engine: "+new File(lib).exists()+" "+new File(lib).length());
+          proc=new ProcessBuilder(lib,"-device","fd://"+tun.getFd(),"-proxy",proxy).redirectErrorStream(true).start();
           toast("AFRICA VPN Connected");
           BufferedReader r=new BufferedReader(new InputStreamReader(proc.getInputStream()));
-          while(run&&r.readLine()!=null){}
+          String line;while(run&&(line=r.readLine())!=null){toast(line);}
          }catch(Exception e){toast("Error: "+e);}}
          void stopAll(){run=false;try{proc.destroy();}catch(Exception e){}
           try{ses.disconnect();}catch(Exception e){}try{tun.close();}catch(Exception e){}}
@@ -163,10 +165,17 @@ jobs:
          perm='android.permission.'+q
          if perm not in x:
           x=x.replace('<application','<uses-permission android:name="'+perm+'"/>\n<application',1)
+        if 'extractNativeLibs' not in x:
+         x=x.replace('<application','<application android:extractNativeLibs="true"',1)
         if 'AfricaVpnService' not in x:
          svc='<service android:name=".AfricaVpnService" android:permission="android.permission.BIND_VPN_SERVICE" android:exported="true"><intent-filter><action android:name="android.net.VpnService"/></intent-filter></service>'
          x=x.replace('</application>',svc+'</application>')
-        open(p,'w').write(x);print('ok')
+        open(p,'w').write(x)
+        g='app/build.gradle';y=open(g).read()
+        if 'useLegacyPackaging' not in y:
+         y=y.replace('android {','android {\n packagingOptions { jniLibs { useLegacyPackaging = true } }',1)
+         open(g,'w').write(y)
+        print('ok')
         PY
     - uses: gradle/actions/setup-gradle@v3
     - name: Build APK
