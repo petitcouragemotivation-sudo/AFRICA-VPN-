@@ -168,10 +168,9 @@ jobs:
          x=x.replace('</application>',svc+'</application>')
         open(p,'w').write(x);print('ok')
         PY
+    - uses: gradle/actions/setup-gradle@v3
     - name: Build APK
-      run: |
-        chmod +x gradlew || true
-        ./gradlew assembleDebug --stacktrace
+      run: gradle assembleDebug --stacktrace
     - uses: actions/upload-artifact@v4
       with:
         name: AFRICA-VPN-NPV
