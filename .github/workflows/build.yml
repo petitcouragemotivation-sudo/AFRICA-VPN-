@@ -33,16 +33,16 @@ jobs:
         PowerView powerBtn;LinearLayout statusCard;TextView statusTitle,statusSub,downTv,upTv,pingTv;Handler handler=new Handler(Looper.getMainLooper());float rot=0;long baseRx=-1,baseTx=-1;
         class PowerView extends View{int color=0xFFBDBDBD;PowerView(){super(MainActivity.this);}protected void onDraw(Canvas c){super.onDraw(c);Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(14);p.setStrokeCap(Paint.Cap.ROUND);p.setColor(color);float cx=getWidth()/2f,cy=getHeight()/2f,r=getWidth()*0.28f;c.drawArc(cx-r,cy-r+20,cx+r,cy+r+20,-55,290,false,p);c.drawLine(cx,cy-r-25,cx,cy+15,p);}}
         class SplashView extends View{long start=System.currentTimeMillis();SplashView(){super(MainActivity.this);}
-        float[][] africa={{.30f,.08f},{.42f,.05f},{.55f,.07f},{.66f,.10f},{.74f,.16f},{.80f,.24f},{.86f,.31f},{.82f,.38f},{.76f,.42f},{.74f,.52f},{.70f,.64f},{.64f,.76f},{.57f,.88f},{.50f,.94f},{.45f,.86f},{.42f,.74f},{.38f,.62f},{.32f,.54f},{.24f,.48f},{.16f,.42f},{.14f,.34f},{.20f,.26f},{.24f,.17f}};
-        float[][] nodes={{.28f,.22f},{.42f,.18f},{.58f,.20f},{.70f,.30f},{.36f,.38f},{.50f,.36f},{.62f,.45f},{.44f,.52f},{.56f,.60f},{.48f,.72f},{.55f,.82f},{.30f,.34f}};
-        int[][] links={{0,1},{1,2},{2,3},{0,11},{11,4},{1,4},{1,5},{2,5},{3,6},{4,5},{5,6},{4,7},{5,7},{6,8},{7,8},{7,9},{8,9},{9,10},{5,8}};
+        float[][] africa={{.14f,.30f},{.18f,.22f},{.26f,.16f},{.34f,.10f},{.44f,.07f},{.56f,.06f},{.66f,.08f},{.72f,.13f},{.76f,.19f},{.80f,.26f},{.87f,.30f},{.90f,.35f},{.83f,.39f},{.78f,.43f},{.76f,.52f},{.73f,.62f},{.68f,.73f},{.61f,.85f},{.54f,.93f},{.48f,.94f},{.45f,.85f},{.43f,.74f},{.41f,.63f},{.37f,.55f},{.31f,.50f},{.24f,.47f},{.18f,.43f},{.13f,.37f}};
+        float[][] madagascar={{.82f,.58f},{.86f,.62f},{.84f,.72f},{.80f,.76f},{.78f,.66f}};
+        float[][] nodes={{.24f,.26f},{.40f,.18f},{.58f,.16f},{.70f,.24f},{.30f,.38f},{.46f,.34f},{.62f,.38f},{.78f,.34f},{.40f,.50f},{.56f,.52f},{.66f,.62f},{.50f,.68f},{.55f,.82f},{.82f,.67f}};
+        int[][] links={{0,1},{1,2},{2,3},{0,4},{1,4},{1,5},{2,5},{2,6},{3,6},{3,7},{4,5},{5,6},{6,7},{4,8},{5,8},{5,9},{6,9},{8,9},{9,10},{8,11},{9,11},{10,11},{11,12},{10,13}};
         protected void onDraw(Canvas c){super.onDraw(c);int W=getWidth(),H=getHeight();Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
         p.setShader(new LinearGradient(0,0,0,H,0xFF020617,0xFF062B18,Shader.TileMode.CLAMP));c.drawRect(0,0,W,H,p);p.setShader(null);
         Random r=new Random(7);p.setColor(0xAAFFFFFF);for(int i=0;i<90;i++)c.drawCircle(r.nextFloat()*W,r.nextFloat()*H*0.75f,2,p);
-        float size=Math.min(W,H)*0.92f,ox=(W-size)/2f,oy=H*0.04f;
-        Path path=new Path();for(int i=0;i<africa.length;i++){float x=ox+africa[i][0]*size,y=oy+africa[i][1]*size;if(i==0)path.moveTo(x,y);else path.lineTo(x,y);}path.close();
-        p.setStyle(Paint.Style.FILL);p.setColor(0xFF0B3D24);c.drawPath(path,p);
-        p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(5);p.setColor(0xFF00E676);c.drawPath(path,p);
+        float size=Math.min(W*1.05f,H*0.72f),ox=(W-size)/2f,oy=H*0.03f;
+        for(float[][] shape:new float[][][]{africa,madagascar}){Path path=new Path();for(int i=0;i<shape.length;i++){float x=ox+shape[i][0]*size,y=oy+shape[i][1]*size;if(i==0)path.moveTo(x,y);else path.lineTo(x,y);}path.close();
+        p.setStyle(Paint.Style.FILL);p.setColor(0xFF0B3D24);c.drawPath(path,p);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(5);p.setColor(0xFF00E676);c.drawPath(path,p);}
         long t=System.currentTimeMillis()-start;p.setStrokeWidth(3);
         for(int i=0;i<links.length;i++){float[] a=nodes[links[i][0]],b=nodes[links[i][1]];p.setColor(0x6600E5FF);c.drawLine(ox+a[0]*size,oy+a[1]*size,ox+b[0]*size,oy+b[1]*size,p);
         float f=((t/1400f)+(i*0.17f))%1f;float x=ox+(a[0]+(b[0]-a[0])*f)*size,y=oy+(a[1]+(b[1]-a[1])*f)*size;p.setStyle(Paint.Style.FILL);p.setColor(0xFFFFD600);c.drawCircle(x,y,7,p);p.setStyle(Paint.Style.STROKE);}
@@ -194,15 +194,16 @@ jobs:
         JAVA
         pip install -q Pillow
         python3 - <<'PY'
-        import re,os
+        import re,os,glob
         from PIL import Image,ImageDraw
+        for f in glob.glob('app/src/main/res/mipmap-anydpi*/ic_launcher*.xml'):os.remove(f)
+        pts=[(.14,.30),(.18,.22),(.26,.16),(.34,.10),(.44,.07),(.56,.06),(.66,.08),(.72,.13),(.76,.19),(.80,.26),(.87,.30),(.90,.35),(.83,.39),(.78,.43),(.76,.52),(.73,.62),(.68,.73),(.61,.85),(.54,.93),(.48,.94),(.45,.85),(.43,.74),(.41,.63),(.37,.55),(.31,.50),(.24,.47),(.18,.43),(.13,.37)]
         for d,sz in [('mipmap-mdpi',48),('mipmap-hdpi',72),('mipmap-xhdpi',96),('mipmap-xxhdpi',144),('mipmap-xxxhdpi',192)]:
          os.makedirs('app/src/main/res/'+d,exist_ok=True)
-         im=Image.new('RGB',(sz,sz),(2,6,23));dr=ImageDraw.Draw(im);w=max(3,sz//14)
-         pts=[(.30,.08),(.55,.07),(.74,.16),(.86,.31),(.76,.42),(.70,.64),(.57,.88),(.50,.94),(.42,.74),(.32,.54),(.16,.42),(.20,.26)]
+         im=Image.new('RGB',(sz,sz),(2,6,23));dr=ImageDraw.Draw(im)
          dr.polygon([(x*sz,y*sz) for x,y in pts],fill=(11,61,36),outline=(0,230,118))
-         for x,y in [(.35,.25),(.55,.22),(.48,.42),(.60,.55),(.50,.72)]:
-          dr.ellipse([x*sz-3,y*sz-3,x*sz+3,y*sz+3],fill=(255,214,0))
+         for x,y in [(.30,.28),(.50,.20),(.46,.38),(.62,.45),(.52,.65)]:
+          r=max(2,sz//28);dr.ellipse([x*sz-r,y*sz-r,x*sz+r,y*sz+r],fill=(255,214,0))
          im.save('app/src/main/res/'+d+'/ic_launcher.png');im.save('app/src/main/res/'+d+'/ic_launcher_round.png')
         p='app/src/main/AndroidManifest.xml';x=open(p).read()
         for q in ['INTERNET','FOREGROUND_SERVICE','FOREGROUND_SERVICE_DATA_SYNC','POST_NOTIFICATIONS','QUERY_ALL_PACKAGES']:
