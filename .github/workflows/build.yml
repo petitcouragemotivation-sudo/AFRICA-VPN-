@@ -27,7 +27,7 @@ jobs:
         JAVA
         cat > $J/MainActivity.java <<'JAVA'
         package com.mrramsen.africavpn;
-        import android.app.*;import android.content.*;import android.graphics.*;import android.graphics.drawable.*;import android.net.*;import android.os.*;import android.view.*;import android.widget.*;import org.json.*;import java.net.*;
+        import android.app.*;import android.content.*;import android.graphics.*;import android.graphics.drawable.*;import android.net.*;import android.os.*;import android.view.*;import android.widget.*;import org.json.*;import java.net.*;import java.util.regex.*;
         public class MainActivity extends Activity{
         SharedPreferences s;FrameLayout body;TextView[] nav=new TextView[4];boolean dark=true;int editIdx=-1;
         PowerView powerBtn;LinearLayout statusCard;TextView statusTitle,statusSub,downTv,upTv,pingTv;Handler handler=new Handler(Looper.getMainLooper());float rot=0;long baseRx=-1,baseTx=-1;
@@ -43,6 +43,13 @@ jobs:
         void saveConfigs(JSONArray a){s.edit().putString("configs",a.toString()).apply();}
         JSONObject sel(){JSONArray a=configs();int i=Math.min(s.getInt("sel",0),a.length()-1);try{return a.getJSONObject(Math.max(0,i));}catch(Exception e){return new JSONObject();}}
         void sync(JSONObject o){s.edit().putString("remarks",o.optString("remarks")).putString("protocol",o.optString("protocol")).putString("server_host",o.optString("host")).putString("server_port",o.optString("port","443")).putString("server_user",o.optString("user")).putString("server_pass",o.optString("pass")).putString("server_sni",o.optString("extra")).apply();}
+        void importClipboard(){try{ClipboardManager cm=(ClipboardManager)getSystemService(CLIPBOARD_SERVICE);String txt=cm.getPrimaryClip().getItemAt(0).getText().toString().trim();JSONObject o=new JSONObject();o.put("remarks","Imported SSH");o.put("protocol","SSH-TLS");o.put("port","443");o.put("extra","");o.put("ping","—");
+        Matcher m=Pattern.compile("ssh://([^:@]+):([^@]+)@([^:/]+):(\\d+)").matcher(txt);
+        if(m.find()){o.put("user",URLDecoder.decode(m.group(1),"UTF-8"));o.put("pass",URLDecoder.decode(m.group(2),"UTF-8"));o.put("host",m.group(3));o.put("port",m.group(4));}
+        else{for(String line:txt.split("\n")){String[] kv=line.split("[:=]",2);if(kv.length<2)continue;String k=kv[0].trim().toLowerCase(),v=kv[1].trim();
+        if(k.contains("host")||k.contains("server"))o.put("host",v);else if(k.equals("port"))o.put("port",v);else if(k.contains("user"))o.put("user",v);else if(k.contains("pass"))o.put("pass",v);else if(k.contains("sni")||k.contains("payload"))o.put("extra",v);else if(k.contains("remark")||k.contains("name"))o.put("remarks",v);else if(k.contains("protocol"))o.put("protocol",v);}}
+        if(o.optString("host").isEmpty()){Toast.makeText(this,"No config found in clipboard",Toast.LENGTH_LONG).show();return;}
+        JSONArray a=configs();a.put(o);saveConfigs(a);s.edit().putInt("sel",a.length()-1).apply();sync(o);Toast.makeText(this,"Config imported",Toast.LENGTH_SHORT).show();show(1);}catch(Exception e){Toast.makeText(this,"Import failed: "+e,Toast.LENGTH_LONG).show();}}
         String fmt(long b){if(b<1024)return b+" B";if(b<1048576)return String.format("%.1f KB",b/1024.0);return String.format("%.2f MB",b/1048576.0);}
         Runnable tick=new Runnable(){public void run(){updateHome();handler.postDelayed(this,500);}};
         void updateHome(){if(powerBtn==null)return;int state=s.getInt("state",0);
@@ -77,13 +84,14 @@ jobs:
         for(int i=0;i<a.length();i++){final int idx=i;JSONObject o=a.optJSONObject(i);LinearLayout c=card(p);if(idx==s.getInt("sel",0))c.setBackground(bg(CARD(),18,GR()));
         c.addView(tv((idx==s.getInt("sel",0)?"● ":"○ ")+o.optString("remarks"),16,TX()));
         c.addView(tv(o.optString("host")+":"+o.optString("port")+"   "+o.optString("protocol")+"   Ping "+o.optString("ping","—"),13,0xFF9E9E9E));
-        LinearLayout row=new LinearLayout(this);TextView use=tv("USE",14,GR());use.setOnClickListener(v->{s.edit().putInt("sel",idx).apply();sync(o);show(0);});
-        TextView ed=tv("✎ EDIT",14,TX());ed.setOnClickListener(v->{editIdx=idx;form(o.optString("protocol").startsWith("SSH"));});
-        TextView del=tv("🗑 DELETE",14,0xFFFF5252);del.setOnClickListener(v->{if(a.length()<=1)return;a.remove(idx);saveConfigs(a);s.edit().putInt("sel",0).apply();sync(sel());show(1);});
-        row.addView(use);row.addView(ed);row.addView(del);c.addView(row);c.setOnClickListener(v->{s.edit().putInt("sel",idx).apply();sync(o);show(1);});}
+        LinearLayout row=new LinearLayout(this);TextView use=tv("USE",13,GR());use.setOnClickListener(v->{s.edit().putInt("sel",idx).apply();sync(o);show(0);});
+        TextView ed=tv("✎ EDIT",13,TX());ed.setOnClickListener(v->{editIdx=idx;form(o.optString("protocol").startsWith("SSH"));});
+        TextView share=tv("SHARE",13,TX());share.setOnClickListener(v->{String txt="AFRICA VPN Config\nRemarks: "+o.optString("remarks")+"\nProtocol: "+o.optString("protocol")+"\nHost: "+o.optString("host")+"\nPort: "+o.optString("port")+"\nUsername: "+o.optString("user")+"\nPassword: "+o.optString("pass")+"\nSNI: "+o.optString("extra");ClipboardManager cm=(ClipboardManager)getSystemService(CLIPBOARD_SERVICE);cm.setPrimaryClip(ClipData.newPlainText("config",txt));Toast.makeText(this,"Config copied, paste to share",Toast.LENGTH_LONG).show();});
+        TextView del=tv("🗑 DELETE",13,0xFFFF5252);del.setOnClickListener(v->{if(a.length()<=1)return;a.remove(idx);saveConfigs(a);s.edit().putInt("sel",0).apply();sync(sel());show(1);});
+        row.addView(use);row.addView(ed);row.addView(share);row.addView(del);c.addView(row);c.setOnClickListener(v->{s.edit().putInt("sel",idx).apply();sync(o);show(1);});}
         p.addView(tv("⌄  Saved ("+a.length()+")",15,TX()));
         Button add=new Button(this);add.setText("+");add.setTextSize(28);add.setTextColor(Color.BLACK);add.setBackground(bg(GR(),999,0));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(150,150);lp.gravity=Gravity.END;lp.setMargins(0,30,35,30);add.setLayoutParams(lp);p.addView(add);
-        add.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Add config").setItems(new CharSequence[]{"Add subscription","Import config from Clipboard","Import config from QR Code","Import config file (.africa)","＋ Add config manually","New connection group"},(d,w)->{if(w==4)manual();else Toast.makeText(this,"Coming soon",Toast.LENGTH_SHORT).show();}).setNegativeButton("Cancel",null).show());}
+        add.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Add config").setItems(new CharSequence[]{"Add subscription","Import config from Clipboard","Import config from QR Code","Import config file (.africa)","＋ Add config manually","New connection group"},(d,w)->{if(w==4)manual();else if(w==1)importClipboard();else Toast.makeText(this,"Coming soon",Toast.LENGTH_SHORT).show();}).setNegativeButton("Cancel",null).show());}
         void manual(){editIdx=-1;new AlertDialog.Builder(this).setTitle("Add config manually").setItems(new CharSequence[]{"V2Ray Config","SSH Config"},(d,w)->form(w==1)).setNegativeButton("Cancel",null).show();}
         void form(boolean ssh){JSONObject old=editIdx>=0?configs().optJSONObject(editIdx):new JSONObject();
         body.removeAllViews();ScrollView sc=new ScrollView(this);LinearLayout p=col();p.setPadding(15,15,15,40);sc.addView(p);body.addView(sc);
@@ -144,11 +152,23 @@ jobs:
         public void onRevoke(){getSharedPreferences("cfg",0).edit().putInt("state",0).commit();android.os.Process.killProcess(android.os.Process.myPid());}}
         JAVA
         python3 - <<'PY'
+        import re,os
+        from PIL import Image,ImageDraw
+        for d,sz in [('mipmap-mdpi',48),('mipmap-hdpi',72),('mipmap-xhdpi',96),('mipmap-xxhdpi',144),('mipmap-xxxhdpi',192)]:
+         os.makedirs('app/src/main/res/'+d,exist_ok=True)
+         im=Image.new('RGB',(sz,sz),(5,8,7));dr=ImageDraw.Draw(im);w=max(3,sz//14)
+         dr.ellipse([sz*0.18,sz*0.18,sz*0.82,sz*0.82],outline=(0,230,118),width=w)
+         dr.arc([sz*0.30,sz*0.32,sz*0.70,sz*0.72],start=-55,end=235,fill=(0,230,118),width=w)
+         dr.line([sz/2,sz*0.24,sz/2,sz*0.52],fill=(0,230,118),width=w)
+         im.save('app/src/main/res/'+d+'/ic_launcher.png');im.save('app/src/main/res/'+d+'/ic_launcher_round.png')
         p='app/src/main/AndroidManifest.xml';x=open(p).read()
         for q in ['INTERNET','FOREGROUND_SERVICE']:
          perm='android.permission.'+q
          if perm not in x:x=x.replace('<application','<uses-permission android:name="'+perm+'"/>\n<application',1)
         if 'extractNativeLibs' not in x:x=x.replace('<application','<application android:extractNativeLibs="true"',1)
+        x=re.sub(r'android:icon="[^"]*"','android:icon="@mipmap/ic_launcher"',x)
+        x=re.sub(r'android:roundIcon="[^"]*"','android:roundIcon="@mipmap/ic_launcher_round"',x)
+        x=re.sub(r'android:label="[^"]*"','android:label="AFRICA VPN"',x,count=1)
         if 'AfricaVpnService' not in x:
          svc='<service android:name=".AfricaVpnService" android:permission="android.permission.BIND_VPN_SERVICE" android:exported="true"><intent-filter><action android:name="android.net.VpnService"/></intent-filter></service>';x=x.replace('</application>',svc+'</application>')
         open(p,'w').write(x);g='app/build.gradle';y=open(g).read()
