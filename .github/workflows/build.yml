@@ -32,9 +32,195 @@ jobs:
         SharedPreferences s;FrameLayout body;TextView[] nav=new TextView[4];boolean dark=true;int editIdx=-1;
         PowerView powerBtn;LinearLayout statusCard;TextView statusTitle,statusSub,downTv,upTv,pingTv;Handler handler=new Handler(Looper.getMainLooper());float rot=0;long baseRx=-1,baseTx=-1;
         class PowerView extends View{int color=0xFFBDBDBD;PowerView(){super(MainActivity.this);}protected void onDraw(Canvas c){super.onDraw(c);Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(14);p.setStrokeCap(Paint.Cap.ROUND);p.setColor(color);float cx=getWidth()/2f,cy=getHeight()/2f,r=getWidth()*0.28f;c.drawArc(cx-r,cy-r+20,cx+r,cy+r+20,-55,290,false,p);c.drawLine(cx,cy-r-25,cx,cy+15,p);}}
-        class SplashView extends View{SplashView(){super(MainActivity.this);}
+        class SplashView extends View{long start=System.currentTimeMillis();SplashView(){super(MainActivity.this);}
+        float[][] africa={{.30f,.08f},{.42f,.05f},{.55f,.07f},{.66f,.10f},{.74f,.16f},{.80f,.24f},{.86f,.31f},{.82f,.38f},{.76f,.42f},{.74f,.52f},{.70f,.64f},{.64f,.76f},{.57f,.88f},{.50f,.94f},{.45f,.86f},{.42f,.74f},{.38f,.62f},{.32f,.54f},{.24f,.48f},{.16f,.42f},{.14f,.34f},{.20f,.26f},{.24f,.17f}};
+        float[][] nodes={{.28f,.22f},{.42f,.18f},{.58f,.20f},{.70f,.30f},{.36f,.38f},{.50f,.36f},{.62f,.45f},{.44f,.52f},{.56f,.60f},{.48f,.72f},{.55f,.82f},{.30f,.34f}};
+        int[][] links={{0,1},{1,2},{2,3},{0,11},{11,4},{1,4},{1,5},{2,5},{3,6},{4,5},{5,6},{4,7},{5,7},{6,8},{7,8},{7,9},{8,9},{9,10},{5,8}};
         protected void onDraw(Canvas c){super.onDraw(c);int W=getWidth(),H=getHeight();Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
-        p.setShader(new LinearGradient(0,0,0,H,0xFF06122E,0xFF02040A,Shader.TileMode.CLAMP));c.drawRect(0,0,W,H,p);p.setShader(null);
-        p.setColor(Color.WHITE);Random r=new Random(7);for(int i=0;i<90;i++){p.setAlpha(60+r.nextInt(160));c.drawCircle(r.nextInt(W),r.nextInt(H),2+r.nextInt(3),p);}p.setAlpha(255);
-        float cx=W/2f,cy=H*0.38f,rad=W*0.42f;p.setColor(0xFFDCE8F5);c.drawCircle(cx,cy,rad,p);
-        float[][] pts={{.32,.30},{.42,.24},{.55,.22},{.66,.26},{.74,.33},{.72,.42},{.66,.48},{.63,.60},{.58,.74},{.52,.82},{.47,.74},{.43,.60},{.36,.52},{.28,.46
+        p.setShader(new LinearGradient(0,0,0,H,0xFF020617,0xFF062B18,Shader.TileMode.CLAMP));c.drawRect(0,0,W,H,p);p.setShader(null);
+        Random r=new Random(7);p.setColor(0xAAFFFFFF);for(int i=0;i<90;i++)c.drawCircle(r.nextFloat()*W,r.nextFloat()*H*0.75f,2,p);
+        float size=Math.min(W,H)*0.92f,ox=(W-size)/2f,oy=H*0.04f;
+        Path path=new Path();for(int i=0;i<africa.length;i++){float x=ox+africa[i][0]*size,y=oy+africa[i][1]*size;if(i==0)path.moveTo(x,y);else path.lineTo(x,y);}path.close();
+        p.setStyle(Paint.Style.FILL);p.setColor(0xFF0B3D24);c.drawPath(path,p);
+        p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(5);p.setColor(0xFF00E676);c.drawPath(path,p);
+        long t=System.currentTimeMillis()-start;p.setStrokeWidth(3);
+        for(int i=0;i<links.length;i++){float[] a=nodes[links[i][0]],b=nodes[links[i][1]];p.setColor(0x6600E5FF);c.drawLine(ox+a[0]*size,oy+a[1]*size,ox+b[0]*size,oy+b[1]*size,p);
+        float f=((t/1400f)+(i*0.17f))%1f;float x=ox+(a[0]+(b[0]-a[0])*f)*size,y=oy+(a[1]+(b[1]-a[1])*f)*size;p.setStyle(Paint.Style.FILL);p.setColor(0xFFFFD600);c.drawCircle(x,y,7,p);p.setStyle(Paint.Style.STROKE);}
+        p.setStyle(Paint.Style.FILL);for(float[] n:nodes){p.setColor(0x3300E676);c.drawCircle(ox+n[0]*size,oy+n[1]*size,22,p);p.setColor(Color.WHITE);c.drawCircle(ox+n[0]*size,oy+n[1]*size,8,p);p.setColor(0xFF00E676);c.drawCircle(ox+n[0]*size,oy+n[1]*size,5,p);}
+        postInvalidateDelayed(40);}}
+        int BG(){return dark?0xFF050807:0xFFF2F2F2;}int CARD(){return dark?0xFF101512:0xFFFFFFFF;}int TX(){return dark?Color.WHITE:Color.BLACK;}int GR(){return 0xFF00E676;}
+        GradientDrawable bg(int c,int r,int stroke){GradientDrawable g=new GradientDrawable();g.setColor(c);g.setCornerRadius(r);if(stroke!=0)g.setStroke(3,stroke);return g;}
+        TextView tv(String t,int sz,int c){TextView v=new TextView(this);v.setText(t);v.setTextSize(sz);v.setTextColor(c);v.setPadding(25,18,25,18);return v;}
+        LinearLayout col(){LinearLayout l=new LinearLayout(this);l.setOrientation(1);return l;}
+        LinearLayout card(LinearLayout p){LinearLayout l=col();l.setBackground(bg(CARD(),24,0xFF26332B));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.setMargins(25,15,25,15);l.setLayoutParams(lp);l.setPadding(15,15,15,15);p.addView(l);return l;}
+        EditText field(LinearLayout p,String h,String val){TextView l=tv(h,12,0xFF9E9E9E);l.setPadding(25,20,25,0);p.addView(l);EditText e=new EditText(this);e.setText(val);e.setTextColor(TX());e.setHintTextColor(Color.GRAY);e.setBackground(bg(CARD(),12,0xFF3A4A40));e.setPadding(30,28,30,28);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.setMargins(20,5,20,10);e.setLayoutParams(lp);p.addView(e);return e;}
+        JSONArray configs(){try{String j=s.getString("configs","");if(!j.isEmpty())return new JSONArray(j);}catch(Exception e){}
+        JSONArray a=new JSONArray();JSONObject o=new JSONObject();try{o.put("remarks",s.getString("remarks","Blue Boy SSH"));o.put("protocol",s.getString("protocol","SSH-Direct"));o.put("host",s.getString("server_host",""));o.put("port",s.getString("server_port","443"));o.put("user",s.getString("server_user",""));o.put("pass",s.getString("server_pass",""));o.put("extra",s.getString("server_sni",""));o.put("ping","-");a.put(o);}catch(Exception e){}saveConfigs(a);return a;}
+        void saveConfigs(JSONArray a){s.edit().putString("configs",a.toString()).apply();}
+        JSONObject sel(){JSONArray a=configs();int i=Math.min(s.getInt("sel",0),a.length()-1);try{return a.getJSONObject(Math.max(0,i));}catch(Exception e){return new JSONObject();}}
+        void sync(JSONObject o){s.edit().putString("remarks",o.optString("remarks")).putString("protocol",o.optString("protocol")).putString("server_host",o.optString("host")).putString("server_port",o.optString("port","443")).putString("server_user",o.optString("user")).putString("server_pass",o.optString("pass")).putString("server_sni",o.optString("extra")).apply();}
+        void importClipboard(){try{ClipboardManager cm=(ClipboardManager)getSystemService(CLIPBOARD_SERVICE);String txt=cm.getPrimaryClip().getItemAt(0).getText().toString().trim();JSONObject o=new JSONObject();o.put("remarks","Imported SSH");o.put("protocol","SSH-TLS");o.put("port","443");o.put("extra","");o.put("ping","-");
+        Matcher m=Pattern.compile("ssh://([^:@]+):([^@]+)@([^:/]+):(\\d+)").matcher(txt);
+        if(m.find()){o.put("user",URLDecoder.decode(m.group(1),"UTF-8"));o.put("pass",URLDecoder.decode(m.group(2),"UTF-8"));o.put("host",m.group(3));o.put("port",m.group(4));}
+        else{for(String line:txt.split("\n")){String[] kv=line.split("[:=]",2);if(kv.length<2)continue;String k=kv[0].trim().toLowerCase(),v=kv[1].trim();
+        if(k.contains("host")||k.contains("server"))o.put("host",v);else if(k.equals("port"))o.put("port",v);else if(k.contains("user"))o.put("user",v);else if(k.contains("pass"))o.put("pass",v);else if(k.contains("sni")||k.contains("payload"))o.put("extra",v);else if(k.contains("remark")||k.contains("name"))o.put("remarks",v);else if(k.contains("protocol"))o.put("protocol",v);}}
+        if(o.optString("host").isEmpty()){Toast.makeText(this,"No config found in clipboard",Toast.LENGTH_LONG).show();return;}
+        JSONArray a=configs();a.put(o);saveConfigs(a);s.edit().putInt("sel",a.length()-1).apply();sync(o);Toast.makeText(this,"Config imported",Toast.LENGTH_SHORT).show();show(1);}catch(Exception e){Toast.makeText(this,"Import failed: "+e,Toast.LENGTH_LONG).show();}}
+        String fmt(long b){if(b<1024)return b+" B";if(b<1048576)return String.format("%.1f KB",b/1024.0);return String.format("%.2f MB",b/1048576.0);}
+        Runnable tick=new Runnable(){public void run(){updateHome();handler.postDelayed(this,500);}};
+        void updateHome(){if(powerBtn==null)return;int state=s.getInt("state",0);
+        if(state==1){rot+=25;powerBtn.setRotation(rot);powerBtn.color=0xFFFFC107;powerBtn.invalidate();powerBtn.setBackground(bg(0xFF1A1505,999,0xFFFFC107));statusCard.setBackground(bg(0xFF1A1505,24,0xFF5A4A10));statusTitle.setText("CONNECTING...");statusTitle.setTextColor(0xFFFFC107);statusSub.setText("Opening a secure route. Tap the power to cancel.");}
+        else if(state==2){powerBtn.setRotation(0);powerBtn.color=GR();powerBtn.invalidate();powerBtn.setBackground(bg(0xFF062B18,999,GR()));statusCard.setBackground(bg(0xFF062B18,24,0xFF14532D));statusTitle.setText("CONNECTED");statusTitle.setTextColor(GR());statusSub.setText("Traffic is flowing through the tunnel.");
+        long rx=TrafficStats.getUidRxBytes(android.os.Process.myUid());long tx=TrafficStats.getUidTxBytes(android.os.Process.myUid());if(baseRx<0){baseRx=rx;baseTx=tx;}downTv.setText("DOWNLINK\n"+fmt(Math.max(0,rx-baseRx)));upTv.setText("UPLINK\n"+fmt(Math.max(0,tx-baseTx)));}
+        else{powerBtn.setRotation(0);powerBtn.color=0xFFBDBDBD;powerBtn.invalidate();powerBtn.setBackground(bg(CARD(),999,0xFF26332B));statusCard.setBackground(bg(CARD(),24,0xFF26332B));statusTitle.setText("NOT CONNECTED");statusTitle.setTextColor(TX());statusSub.setText("Choose a configuration, then tap the power button");baseRx=-1;baseTx=-1;downTv.setText("DOWNLINK\n-");upTv.setText("UPLINK\n-");}}
+        protected void onCreate(Bundle b){super.onCreate(b);s=getSharedPreferences("cfg",0);dark=s.getBoolean("dark",true);sync(sel());
+        if(Build.VERSION.SDK_INT>=33)try{requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},2);}catch(Exception e){}
+        FrameLayout splash=new FrameLayout(this);splash.addView(new SplashView(),new FrameLayout.LayoutParams(-1,-1));
+        LinearLayout texts=col();texts.setGravity(17);FrameLayout.LayoutParams tp=new FrameLayout.LayoutParams(-1,-2);tp.gravity=Gravity.BOTTOM;tp.setMargins(0,0,0,90);texts.setLayoutParams(tp);
+        TextView big=tv("AFRICA VPN",38,Color.WHITE);big.setGravity(17);big.setTypeface(null,Typeface.BOLD);big.setPadding(0,0,0,0);texts.addView(big);
+        TextView by=tv("by Mr Ramsen (BLUE BOY)",17,0xFFFFD600);by.setGravity(17);by.setPadding(0,5,0,0);texts.addView(by);
+        TextView sub=tv("Secure connection across Africa...",13,0xFFB9F6CA);sub.setGravity(17);texts.addView(sub);
+        splash.addView(texts);setContentView(splash);handler.postDelayed(()->buildMain(),3500);}
+        void buildMain(){LinearLayout root=col();root.setBackgroundColor(BG());
+        TextView title=tv("AFRICA VPN",20,GR());title.setGravity(17);title.setTypeface(null,Typeface.BOLD);title.setPadding(0,35,0,0);root.addView(title);
+        TextView ver=tv("v1.0  -  by Mr Ramsen (BLUE BOY)",11,0xFF9E9E9E);ver.setGravity(17);ver.setPadding(0,0,0,15);root.addView(ver);
+        body=new FrameLayout(this);root.addView(body,new LinearLayout.LayoutParams(-1,0,1));
+        LinearLayout bottom=new LinearLayout(this);bottom.setBackgroundColor(dark?0xFF0A0F0C:Color.WHITE);
+        String[] names={"HOME","CONFIGS","LOGS","MORE"};
+        for(int i=0;i<4;i++){final int x=i;nav[i]=tv(names[i],12,TX());nav[i].setGravity(17);nav[i].setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));nav[i].setOnClickListener(v->show(x));bottom.addView(nav[i]);}
+        root.addView(bottom);setContentView(root);show(0);handler.post(tick);}
+        protected void onDestroy(){handler.removeCallbacks(tick);super.onDestroy();}
+        void show(int tab){powerBtn=null;for(int i=0;i<4;i++){nav[i].setTextColor(i==tab?GR():TX());nav[i].setBackground(i==tab?bg(0xFF123524,40,0):null);}body.removeAllViews();ScrollView sc=new ScrollView(this);LinearLayout p=col();sc.addView(p);body.addView(sc);
+        if(tab==0)home(p);else if(tab==1)configsPage(p);else if(tab==2)logs(p);else more(p);}
+        void doPing(int idx,TextView out){new Thread(()->{try{JSONArray a=configs();JSONObject o=a.getJSONObject(idx);long t=System.currentTimeMillis();Socket sk=new Socket();sk.connect(new InetSocketAddress(o.optString("host"),Integer.parseInt(o.optString("port","443"))),5000);sk.close();long ms=System.currentTimeMillis()-t;o.put("ping",ms+" ms");saveConfigs(a);runOnUiThread(()->{if(out!=null)out.setText("Ping "+ms+" ms");Toast.makeText(this,"Ping "+ms+" ms",Toast.LENGTH_SHORT).show();});}catch(Exception e){runOnUiThread(()->{if(out!=null)out.setText("Ping failed");Toast.makeText(this,"Ping failed",Toast.LENGTH_SHORT).show();});}}).start();}
+        void home(LinearLayout p){JSONObject o=sel();
+        powerBtn=new PowerView();LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(330,330);pp.gravity=17;pp.setMargins(0,45,0,35);powerBtn.setLayoutParams(pp);p.addView(powerBtn);powerBtn.setOnClickListener(v->toggle());
+        statusCard=card(p);statusTitle=tv("NOT CONNECTED",16,TX());statusSub=tv("",13,0xFF9E9E9E);statusCard.addView(statusTitle);statusCard.addView(statusSub);
+        LinearLayout ad=card(p);ad.addView(tv("Ad-free time                         0 pts  >",14,TX()));
+        p.addView(tv("ACTIVE CONFIGURATION",12,0xFF9E9E9E));
+        LinearLayout ac=card(p);ac.addView(tv(o.optString("remarks")+"                         >",16,TX()));ac.addView(tv(o.optString("host")+":"+o.optString("port")+"              "+o.optString("protocol"),13,0xFF9E9E9E));
+        pingTv=tv("Ping "+o.optString("ping","-"),14,TX());ac.addView(pingTv);
+        TextView ping=tv("Ping",16,GR());ping.setGravity(17);ping.setOnClickListener(v->{pingTv.setText("Ping ...");doPing(s.getInt("sel",0),pingTv);});ac.addView(ping);ac.setOnClickListener(v->show(1));
+        LinearLayout sp=new LinearLayout(this);downTv=tv("DOWNLINK\n-",14,GR());downTv.setGravity(17);downTv.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));upTv=tv("UPLINK\n-",14,0xFFFFC107);upTv.setGravity(17);upTv.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));sp.addView(downTv);sp.addView(upTv);p.addView(sp);updateHome();}
+        void configsPage(LinearLayout p){JSONArray a=configs();
+        LinearLayout top=new LinearLayout(this);TextView t=tv("Ping - Tested",13,0xFF9E9E9E);t.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));TextView all=tv("Ping all",14,GR());all.setOnClickListener(v->{for(int i=0;i<a.length();i++)doPing(i,null);});top.addView(t);top.addView(all);p.addView(top);
+        for(int i=0;i<a.length();i++){final int idx=i;JSONObject o=a.optJSONObject(i);LinearLayout c=card(p);if(idx==s.getInt("sel",0))c.setBackground(bg(CARD(),18,GR()));
+        c.addView(tv((idx==s.getInt("sel",0)?"● ":"○ ")+o.optString("remarks"),16,TX()));
+        c.addView(tv(o.optString("host")+":"+o.optString("port")+"   "+o.optString("protocol")+"   Ping "+o.optString("ping","-"),13,0xFF9E9E9E));
+        LinearLayout row=new LinearLayout(this);TextView use=tv("USE",13,GR());use.setOnClickListener(v->{s.edit().putInt("sel",idx).apply();sync(o);show(0);});
+        TextView ed=tv("EDIT",13,TX());ed.setOnClickListener(v->{editIdx=idx;form(o.optString("protocol").startsWith("SSH"));});
+        TextView share=tv("SHARE",13,TX());share.setOnClickListener(v->{String txt="AFRICA VPN Config\nRemarks: "+o.optString("remarks")+"\nProtocol: "+o.optString("protocol")+"\nHost: "+o.optString("host")+"\nPort: "+o.optString("port")+"\nUsername: "+o.optString("user")+"\nPassword: "+o.optString("pass")+"\nSNI: "+o.optString("extra");ClipboardManager cm=(ClipboardManager)getSystemService(CLIPBOARD_SERVICE);cm.setPrimaryClip(ClipData.newPlainText("config",txt));Toast.makeText(this,"Config copied, paste to share",Toast.LENGTH_LONG).show();});
+        TextView del=tv("DELETE",13,0xFFFF5252);del.setOnClickListener(v->{if(a.length()<=1)return;a.remove(idx);saveConfigs(a);s.edit().putInt("sel",0).apply();sync(sel());show(1);});
+        row.addView(use);row.addView(ed);row.addView(share);row.addView(del);c.addView(row);c.setOnClickListener(v->{s.edit().putInt("sel",idx).apply();sync(o);show(1);});}
+        p.addView(tv("Saved ("+a.length()+")",15,TX()));
+        Button add=new Button(this);add.setText("+");add.setTextSize(28);add.setTextColor(Color.BLACK);add.setBackground(bg(GR(),999,0));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(150,150);lp.gravity=Gravity.END;lp.setMargins(0,30,35,30);add.setLayoutParams(lp);p.addView(add);
+        add.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Add config").setItems(new CharSequence[]{"Add subscription","Import config from Clipboard","Import config from QR Code","Import config file (.africa)","Add config manually","New connection group"},(d,w)->{if(w==4)manual();else if(w==1)importClipboard();else Toast.makeText(this,"Coming soon",Toast.LENGTH_SHORT).show();}).setNegativeButton("Cancel",null).show());}
+        void manual(){editIdx=-1;new AlertDialog.Builder(this).setTitle("Add config manually").setItems(new CharSequence[]{"V2Ray Config","SSH Config"},(d,w)->form(w==1)).setNegativeButton("Cancel",null).show();}
+        void form(boolean ssh){JSONObject old=editIdx>=0?configs().optJSONObject(editIdx):new JSONObject();
+        body.removeAllViews();ScrollView sc=new ScrollView(this);LinearLayout p=col();p.setPadding(15,15,15,40);sc.addView(p);body.addView(sc);
+        String[] protos=ssh?new String[]{"SSH-Direct","SSH-Proxy","SSH-Payload","SSH-Proxy-Payload","SSH-TLS","SSH-TLS-Proxy","SSH-TLS-Payload","SSH-TLS-Proxy-Payload","SSH-DNSTT"}:new String[]{"VMess","VLESS","Trojan","Shadowsocks","SOCKS","HTTP","WireGuard","Hysteria2","Custom (JSON)"};
+        p.addView(tv("Protocol",12,0xFF9E9E9E));Spinner sp=new Spinner(this);sp.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,protos));
+        for(int i=0;i<protos.length;i++)if(protos[i].equals(old.optString("protocol")))sp.setSelection(i);p.addView(sp);
+        EditText remarks=field(p,"Remarks",old.optString("remarks","Ssh"));EditText host=field(p,ssh?"SSH Host":"Address",old.optString("host"));EditText port=field(p,ssh?"SSH Port":"Port",old.optString("port","443"));
+        if(ssh)field(p,"Udpgw Port","7300");
+        EditText user=field(p,ssh?"SSH Username":"Username / UUID",old.optString("user"));EditText pass=field(p,ssh?"SSH Password":"Password",old.optString("pass"));EditText extra=field(p,"SNI / Payload / Proxy (host:port)",old.optString("extra"));
+        Button save=new Button(this);save.setText("Save");save.setTextColor(GR());save.setBackground(bg(CARD(),15,0xFF3A4A40));p.addView(save);
+        save.setOnClickListener(v->{try{JSONArray a=configs();JSONObject o=new JSONObject();o.put("remarks",remarks.getText().toString());o.put("protocol",protos[sp.getSelectedItemPosition()]);o.put("host",host.getText().toString().trim());o.put("port",port.getText().toString().trim());o.put("user",user.getText().toString().trim());o.put("pass",pass.getText().toString());o.put("extra",extra.getText().toString().trim());o.put("ping","-");
+        if(editIdx>=0)a.put(editIdx,o);else{a.put(o);s.edit().putInt("sel",a.length()-1).apply();}saveConfigs(a);sync(o);Toast.makeText(this,"Saved",Toast.LENGTH_SHORT).show();show(1);}catch(Exception e){}});}
+        void logs(LinearLayout p){TextView l=tv(s.getString("logs","No logs yet."),13,TX());l.setTypeface(Typeface.MONOSPACE);p.addView(l);Button clr=new Button(this);clr.setText("Clear logs");clr.setOnClickListener(v->{s.edit().putString("logs","").apply();show(2);});p.addView(clr);}
+        void perApp(){body.removeAllViews();ScrollView sc=new ScrollView(this);LinearLayout p=col();sc.addView(p);body.addView(sc);
+        p.addView(tv("Per-app Proxy\nTick apps that will NOT use the VPN",16,TX()));
+        Set<String> ex=new HashSet<>(Arrays.asList(s.getString("excluded","").split(",")));
+        List<ApplicationInfo> apps=getPackageManager().getInstalledApplications(0);Collections.sort(apps,(a,b)->getPackageManager().getApplicationLabel(a).toString().compareToIgnoreCase(getPackageManager().getApplicationLabel(b).toString()));
+        for(ApplicationInfo ai:apps){if((ai.flags&ApplicationInfo.FLAG_SYSTEM)!=0)continue;CheckBox cb=new CheckBox(this);cb.setText(getPackageManager().getApplicationLabel(ai).toString());cb.setTextColor(TX());cb.setChecked(ex.contains(ai.packageName));cb.setPadding(30,20,30,20);
+        cb.setOnCheckedChangeListener((v,checked)->{Set<String> set=new HashSet<>(Arrays.asList(s.getString("excluded","").split(",")));if(checked)set.add(ai.packageName);else set.remove(ai.packageName);s.edit().putString("excluded",String.join(",",set)).apply();});p.addView(cb);}}
+        void more(LinearLayout p){LinearLayout pr=card(p);pr.addView(tv("Premium",17,TX()));pr.addView(tv("Subscribe to remove ads.",13,0xFF9E9E9E));
+        p.addView(tv("APPEARANCE",12,0xFF9E9E9E));LinearLayout ap=new LinearLayout(this);
+        Button light=new Button(this);light.setText("Light");light.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));light.setOnClickListener(v->{s.edit().putBoolean("dark",false).apply();recreate();});
+        Button dk=new Button(this);dk.setText("Dark");dk.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));dk.setOnClickListener(v->{s.edit().putBoolean("dark",true).apply();recreate();});
+        Button auto=new Button(this);auto.setText("Auto");auto.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));ap.addView(light);ap.addView(dk);ap.addView(auto);p.addView(ap);
+        String[][] items={{"My public key","View or copy your public key."},{"Per-app Proxy","Choose apps that will not use the VPN."},{"Points","Earn points, spend on rewards."},{"Settings","Customize the app settings"},{"User assets","Geo data files"},{"Battery optimisation","Keep tunnels alive."},{"System VPN profiles","Open Android VPN settings"}};
+        for(String[] it:items){LinearLayout c=card(p);c.addView(tv(it[0],16,TX()));c.addView(tv(it[1],13,0xFF9E9E9E));if(it[0].equals("Per-app Proxy"))c.setOnClickListener(v->perApp());}
+        p.addView(tv("ABOUT",12,0xFF9E9E9E));LinearLayout ab=card(p);ab.addView(tv("AFRICA VPN",17,GR()));ab.addView(tv("Creator: Mr Ramsen\nNickname: BLUE BOY\nVersion 1.0",14,TX()));}
+        void toggle(){if(s.getInt("state",0)!=0){s.edit().putInt("state",0).commit();Intent i=new Intent(this,AfricaVpnService.class);i.setAction("STOP");startService(i);updateHome();return;}sync(sel());Intent i=android.net.VpnService.prepare(this);if(i!=null)startActivityForResult(i,1);else startVpn();}
+        void startVpn(){baseRx=-1;baseTx=-1;s.edit().putInt("state",1).putString("logs","").apply();updateHome();startService(new Intent(this,AfricaVpnService.class));}
+        protected void onActivityResult(int q,int r,Intent d){super.onActivityResult(q,r,d);if(q==1&&r==RESULT_OK)startVpn();}}
+        JAVA
+        cat > $J/AfricaVpnService.java <<'JAVA'
+        package com.mrramsen.africavpn;
+        import android.app.*;import android.content.*;import android.content.pm.ServiceInfo;import android.net.*;import android.os.*;import com.jcraft.jsch.*;import hev.htproxy.TProxyService;import java.io.*;import java.net.*;import java.text.*;import java.util.*;import javax.net.ssl.*;
+        public class AfricaVpnService extends VpnService{volatile boolean run;ParcelFileDescriptor tun;Session ses;ServerSocket socks;
+        public int onStartCommand(Intent i,int f,int id){if(i!=null&&"STOP".equals(i.getAction())){getSharedPreferences("cfg",0).edit().putInt("state",0).commit();new Thread(()->{try{TProxyService.TProxyStopService();}catch(Exception e){}try{Thread.sleep(500);}catch(Exception e){}android.os.Process.killProcess(android.os.Process.myPid());}).start();return START_NOT_STICKY;}run=true;new Thread(this::engine).start();return START_STICKY;}
+        void notifyConnected(){try{NotificationManager nm=(NotificationManager)getSystemService(NOTIFICATION_SERVICE);if(Build.VERSION.SDK_INT>=26)nm.createNotificationChannel(new NotificationChannel("vpn","AFRICA VPN",NotificationManager.IMPORTANCE_LOW));
+        Notification.Builder b=Build.VERSION.SDK_INT>=26?new Notification.Builder(this,"vpn"):new Notification.Builder(this);
+        Notification n=b.setContentTitle("AFRICA VPN Connected").setContentText("by Mr Ramsen (BLUE BOY)").setSmallIcon(android.R.drawable.ic_lock_lock).setOngoing(true).build();
+        if(Build.VERSION.SDK_INT>=29)startForeground(1,n,ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);else startForeground(1,n);}catch(Exception e){log("Notify: "+e);}}
+        void log(String m){SharedPreferences s=getSharedPreferences("cfg",0);String t=new SimpleDateFormat("HH:mm:ss").format(new Date());s.edit().putString("logs",s.getString("logs","")+t+" > "+m+"\n").commit();}
+        int rd(InputStream in)throws Exception{int x=in.read();if(x<0)throw new EOFException();return x;}
+        int startSocks()throws Exception{socks=new ServerSocket();socks.setReuseAddress(true);socks.bind(new InetSocketAddress("127.0.0.1",0),50);int p=socks.getLocalPort();log("Local SOCKS port: "+p);new Thread(()->{while(run){try{Socket c=socks.accept();new Thread(()->handle(c)).start();}catch(Exception e){}}}).start();return p;}
+        void handle(Socket c){try{InputStream in=c.getInputStream();OutputStream out=c.getOutputStream();rd(in);int n=rd(in);for(int i=0;i<n;i++)rd(in);out.write(new byte[]{5,0});out.flush();rd(in);int cmd=rd(in);rd(in);int atyp=rd(in);String dst="";
+        if(atyp==1){byte[] a=new byte[4];in.read(a);dst=InetAddress.getByAddress(a).getHostAddress();}else if(atyp==3){int l=rd(in);byte[] a=new byte[l];in.read(a);dst=new String(a);}else if(atyp==4){byte[] a=new byte[16];in.read(a);dst=InetAddress.getByAddress(a).getHostAddress();}
+        int dp=(rd(in)<<8)|rd(in);if(cmd!=1){c.close();return;}ChannelDirectTCPIP ch=(ChannelDirectTCPIP)ses.openChannel("direct-tcpip");ch.setHost(dst);ch.setPort(dp);ch.setInputStream(in);ch.setOutputStream(out);out.write(new byte[]{5,0,0,1,0,0,0,0,0,0});out.flush();ch.connect(15000);}catch(Exception e){try{c.close();}catch(Exception x){}}}
+        void engine(){try{SharedPreferences s=getSharedPreferences("cfg",0);String proto=s.getString("protocol","SSH-Direct");String host=s.getString("server_host","").trim();String user=s.getString("server_user","").trim();String pass=s.getString("server_pass","");String ex=s.getString("server_sni","").trim();int port=Integer.parseInt(s.getString("server_port","443").trim());String shost;int sport;String suser="",spass="";
+        log("Connecting...");log("Protocol: "+proto);
+        if(proto.equals("SOCKS")){shost=host;sport=port;suser=user;spass=pass;}
+        else if(proto.startsWith("SSH")){boolean tls=proto.contains("TLS");boolean useProxy=proto.contains("Proxy")&&ex.matches("[^\\[\\s]+:\\d+");
+        String proxyHost=useProxy?ex.split(":")[0]:"";int proxyPort=useProxy?Integer.parseInt(ex.split(":")[1]):0;
+        String sni=(ex.contains("[")||ex.isEmpty()||useProxy)?host:ex;String payload=ex.contains("[")?ex:"";
+        ses=new JSch().getSession(user,host,port);ses.setPassword(pass);Properties c=new Properties();c.put("StrictHostKeyChecking","no");ses.setConfig(c);final String fsni=sni,fpay=payload,fph=proxyHost;final boolean ftls=tls,fproxy=useProxy;final int fpp=proxyPort;
+        ses.setSocketFactory(new SocketFactory(){public Socket createSocket(String h,int p)throws IOException{Socket raw=new Socket();protect(raw);
+        if(fproxy){log("Proxy CONNECT "+fph+":"+fpp);raw.connect(new InetSocketAddress(fph,fpp),15000);String req="CONNECT "+h+":"+p+" HTTP/1.1\r\nHost: "+h+":"+p+"\r\n\r\n";raw.getOutputStream().write(req.getBytes());raw.getOutputStream().flush();BufferedReader br=new BufferedReader(new InputStreamReader(raw.getInputStream()));String line=br.readLine();log("Proxy: "+line);while((line=br.readLine())!=null&&!line.isEmpty()){}}
+        else raw.connect(new InetSocketAddress(h,p),15000);
+        if(!fpay.isEmpty()){log("Sending Payload");raw.getOutputStream().write(fpay.replace("[host]",fsni).replace("[crlf]","\r\n").getBytes());raw.getOutputStream().flush();try{Thread.sleep(500);}catch(Exception e){}}
+        if(ftls){SSLSocket ssl=(SSLSocket)((SSLSocketFactory)SSLSocketFactory.getDefault()).createSocket(raw,h,p,true);SSLParameters pa=ssl.getSSLParameters();pa.setServerNames(Collections.singletonList(new SNIHostName(fsni)));ssl.setSSLParameters(pa);ssl.startHandshake();log("TLS established SNI: "+fsni);return ssl;}return raw;}public InputStream getInputStream(Socket s)throws IOException{return s.getInputStream();}public OutputStream getOutputStream(Socket s)throws IOException{return s.getOutputStream();}});
+        ses.connect(20000);log("SSH connected");shost="127.0.0.1";sport=startSocks();}
+        else{log(proto+" coming next phase");s.edit().putInt("state",0).commit();return;}
+        Builder b=new Builder();b.setSession("AFRICA VPN");b.setMtu(1500);b.setBlocking(false);b.addAddress("10.0.0.2",24);b.addRoute("0.0.0.0",0);b.addDnsServer("198.18.0.2");
+        try{b.addDisallowedApplication(getPackageName());}catch(Exception e){}
+        for(String pkg:s.getString("excluded","").split(","))if(!pkg.trim().isEmpty())try{b.addDisallowedApplication(pkg.trim());log("Bypass: "+pkg);}catch(Exception e){}
+        tun=b.establish();if(tun==null){log("VPN denied");s.edit().putInt("state",0).commit();return;}
+        String cfg="tunnel:\n mtu: 1500\n ipv4: 10.0.0.2\nsocks5:\n address: "+shost+"\n port: "+sport+"\n udp: 'tcp'\n";
+        if(!suser.isEmpty())cfg+=" username: '"+suser+"'\n password: '"+spass+"'\n";
+        cfg+="mapdns:\n address: 198.18.0.2\n port: 53\n network: 240.0.0.0\n netmask: 240.0.0.0\n cache-size: 10000\nmisc:\n log-level: warn\n";
+        File f=new File(getFilesDir(),"hev.yml");FileWriter w=new FileWriter(f);w.write(cfg);w.close();
+        boolean ok=TProxyService.TProxyStartService(f.getAbsolutePath(),tun.detachFd());
+        log("Engine start: "+ok+" Running: "+TProxyService.TProxyIsRunning());
+        if(!ok){s.edit().putInt("state",0).commit();return;}
+        s.edit().putInt("state",2).commit();log("Connected");notifyConnected();
+        while(run&&TProxyService.TProxyIsRunning())Thread.sleep(1000);
+        log("Engine stopped");s.edit().putInt("state",0).commit();
+        }catch(Exception e){log("Error: "+e);getSharedPreferences("cfg",0).edit().putInt("state",0).commit();try{Thread.sleep(800);}catch(Exception x){}android.os.Process.killProcess(android.os.Process.myPid());}}
+        public void onRevoke(){getSharedPreferences("cfg",0).edit().putInt("state",0).commit();android.os.Process.killProcess(android.os.Process.myPid());}}
+        JAVA
+        pip install -q Pillow
+        python3 - <<'PY'
+        import re,os
+        from PIL import Image,ImageDraw
+        for d,sz in [('mipmap-mdpi',48),('mipmap-hdpi',72),('mipmap-xhdpi',96),('mipmap-xxhdpi',144),('mipmap-xxxhdpi',192)]:
+         os.makedirs('app/src/main/res/'+d,exist_ok=True)
+         im=Image.new('RGB',(sz,sz),(2,6,23));dr=ImageDraw.Draw(im);w=max(3,sz//14)
+         pts=[(.30,.08),(.55,.07),(.74,.16),(.86,.31),(.76,.42),(.70,.64),(.57,.88),(.50,.94),(.42,.74),(.32,.54),(.16,.42),(.20,.26)]
+         dr.polygon([(x*sz,y*sz) for x,y in pts],fill=(11,61,36),outline=(0,230,118))
+         for x,y in [(.35,.25),(.55,.22),(.48,.42),(.60,.55),(.50,.72)]:
+          dr.ellipse([x*sz-3,y*sz-3,x*sz+3,y*sz+3],fill=(255,214,0))
+         im.save('app/src/main/res/'+d+'/ic_launcher.png');im.save('app/src/main/res/'+d+'/ic_launcher_round.png')
+        p='app/src/main/AndroidManifest.xml';x=open(p).read()
+        for q in ['INTERNET','FOREGROUND_SERVICE','FOREGROUND_SERVICE_DATA_SYNC','POST_NOTIFICATIONS','QUERY_ALL_PACKAGES']:
+         perm='android.permission.'+q
+         if perm not in x:x=x.replace('<application','<uses-permission android:name="'+perm+'"/>\n<application',1)
+        if 'extractNativeLibs' not in x:x=x.replace('<application','<application android:extractNativeLibs="true"',1)
+        x=re.sub(r'android:icon="[^"]*"','android:icon="@mipmap/ic_launcher"',x)
+        x=re.sub(r'android:roundIcon="[^"]*"','android:roundIcon="@mipmap/ic_launcher_round"',x)
+        x=re.sub(r'android:label="[^"]*"','android:label="AFRICA VPN"',x,count=1)
+        if 'AfricaVpnService' not in x:
+         svc='<service android:name=".AfricaVpnService" android:permission="android.permission.BIND_VPN_SERVICE" android:exported="true" android:foregroundServiceType="dataSync"><intent-filter><action android:name="android.net.VpnService"/></intent-filter></service>';x=x.replace('</application>',svc+'</application>')
+        elif 'foregroundServiceType' not in x:
+         x=x.replace('android:name=".AfricaVpnService"','android:name=".AfricaVpnService" android:foregroundServiceType="dataSync"',1)
+        open(p,'w').write(x);g='app/build.gradle';y=open(g).read()
+        if 'useLegacyPackaging' not in y:y=y.replace('android {','android {\n packagingOptions { jniLibs { useLegacyPackaging = true } }',1);open(g,'w').write(y)
+        print('ok')
+        PY
+    - uses: gradle/actions/setup-gradle@v3
+    - run: gradle assembleDebug --stacktrace
+    - uses: actions/upload-artifact@v4
+      with: {name: AFRICA-VPN, path: 'app/build/outputs/apk/debug/*.apk'}
