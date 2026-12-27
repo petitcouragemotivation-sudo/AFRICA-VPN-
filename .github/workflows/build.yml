@@ -13,7 +13,7 @@ jobs:
         J=app/src/main/java/com/mrramsen/africavpn;mkdir -p $J app/libs app/src/main/jniLibs/arm64-v8a app/src/main/java/hev/htproxy app/src/main/res/drawable-nodpi
         python3 -c "import glob,os; [os.rename(f,'app/src/main/res/drawable-nodpi/cover'+os.path.splitext(f)[1].lower().replace('.jpeg','.jpg')) for f in glob.glob('app/src/main/res/drawable-nodpi/*') if f.lower().endswith(('.jpg','.jpeg','.png','.webp')) and 'cover.' not in f]"
         rm -rf /tmp/hev;mkdir -p /tmp/hev;git clone --recursive --depth 1 https://github.com/heiher/hev-socks5-tunnel /tmp/hev/jni
-        NDK=$(ls -d $ANDROID_HOME/ndk/*|sort -V|tail -1);cd /tmp/hev;$NDK/ndk-build APP_ABI=arm64-v8a APP_PLATFORM=android-21 -j4;cd -
+        NDK=$(ls -d $ANDROID_HOME/ndk/27* $ANDROID_HOME/ndk/26* 2>/dev/null|head -1);[ -z "$NDK" ] && NDK=$(ls -d $ANDROID_HOME/ndk/*|head -1);echo Using $NDK;cd /tmp/hev;$NDK/ndk-build APP_ABI=arm64-v8a APP_PLATFORM=android-21 -j4;cd -
         cp /tmp/hev/libs/arm64-v8a/libhev-socks5-tunnel.so app/src/main/jniLibs/arm64-v8a/
         curl -L -o app/libs/jsch.jar https://repo1.maven.org/maven2/com/github/mwiede/jsch/0.2.21/jsch-0.2.21.jar
         grep -q jsch app/build.gradle || sed -i "s/dependencies {/dependencies {\n implementation files('libs\/jsch.jar')/" app/build.gradle
