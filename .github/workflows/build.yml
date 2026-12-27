@@ -99,7 +99,7 @@ jobs:
         import android.widget.Toast;import com.jcraft.jsch.*;
         import java.io.*;import java.net.*;import java.util.*;import javax.net.ssl.*;
         public class AfricaVpnService extends VpnService{
-         volatile boolean run;ParcelFileDescriptor tun;Process proc;Session ses;
+         volatile boolean run;ParcelFileDescriptor tun;java.lang.Process proc;Session ses;
          public int onStartCommand(Intent i,int f,int id){
           if(i!=null&&"STOP".equals(i.getAction())){stopAll();stopSelf();return START_NOT_STICKY;}
           run=true;new Thread(this::engine).start();return START_STICKY;}
