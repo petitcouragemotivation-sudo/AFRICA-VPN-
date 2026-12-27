@@ -151,6 +151,7 @@ jobs:
         }catch(Exception e){log("Error: "+e);getSharedPreferences("cfg",0).edit().putInt("state",0).commit();try{Thread.sleep(800);}catch(Exception x){}android.os.Process.killProcess(android.os.Process.myPid());}}
         public void onRevoke(){getSharedPreferences("cfg",0).edit().putInt("state",0).commit();android.os.Process.killProcess(android.os.Process.myPid());}}
         JAVA
+        pip install -q Pillow
         python3 - <<'PY'
         import re,os
         from PIL import Image,ImageDraw
