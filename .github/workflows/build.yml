@@ -12,8 +12,7 @@ jobs:
         set -e
         J=app/src/main/java/com/mrramsen/africavpn;mkdir -p $J app/libs app/src/main/jniLibs/arm64-v8a app/src/main/java/hev/htproxy
         rm -rf /tmp/hev;mkdir -p /tmp/hev;git clone --recursive --depth 1 https://github.com/heiher/hev-socks5-tunnel /tmp/hev/jni
-        NDK=$(ls -d $ANDROID_HOME/ndk/* | sort -V | tail -1);echo NDK=$NDK;cd /tmp/hev;$NDK/ndk-build APP_ABI=arm64-v8a APP_PLATFORM=android-21 -j4;cd -
-        find /tmp/hev/libs -name "*.so" -exec ls -lh {} \;
+        NDK=$(ls -d $ANDROID_HOME/ndk/* | sort -V | tail -1);cd /tmp/hev;$NDK/ndk-build APP_ABI=arm64-v8a APP_PLATFORM=android-21 -j4;cd -
         cp /tmp/hev/libs/arm64-v8a/libhev-socks5-tunnel.so app/src/main/jniLibs/arm64-v8a/
         curl -L -o app/libs/jsch.jar https://repo1.maven.org/maven2/com/github/mwiede/jsch/0.2.21/jsch-0.2.21.jar
         grep -q jsch app/build.gradle || sed -i "s/dependencies {/dependencies {\n implementation files('libs\/jsch.jar')/" app/build.gradle
@@ -43,22 +42,22 @@ jobs:
         host=field(card,"Host / Server IP");port=field(card,"Port e.g. 443");user=field(card,"Username / UUID");pass=field(card,"Password");extra=field(card,"SNI / Payload / DNS");
         host.setText(s.getString("server_host",""));port.setText(s.getString("server_port","443"));user.setText(s.getString("server_user",""));pass.setText(s.getString("server_pass",""));extra.setText(s.getString("server_sni",""));mode.setSelection(s.getInt("mode_i",0));
         log=new TextView(this);log.setText("Log: Ready");log.setTextColor(0xFF8FA3C7);log.setPadding(10,35,10,10);p.addView(log);power.setOnClickListener(v->toggle());setContentView(sc);}
-        void save(){String ex=extra.getText().toString().trim();s.edit().putString("server_host",host.getText().toString().trim()).putString("server_port",port.getText().toString().trim()).putString("server_user",user.getText().toString().trim()).putString("server_pass",pass.getText().toString()).putString("server_sni",ex).putString("mode",modes[mode.getSelectedItemPosition()]).putInt("mode_i",mode.getSelectedItemPosition()).apply();}
-        void toggle(){save();if(s.getBoolean("connected",false)){Intent i=new Intent(this,AfricaVpnService.class);i.setAction("STOP");startService(i);s.edit().putBoolean("connected",false).apply();status.setText("DISCONNECTED");return;}Intent i=android.net.VpnService.prepare(this);if(i!=null)startActivityForResult(i,1);else startVpn();}
-        void startVpn(){startService(new Intent(this,AfricaVpnService.class));s.edit().putBoolean("connected",true).apply();status.setText("CONNECTING...");status.setTextColor(0xFFFFC107);log.setText("Log: Starting...");}
+        void save(){s.edit().putString("server_host",host.getText().toString().trim()).putString("server_port",port.getText().toString().trim()).putString("server_user",user.getText().toString().trim()).putString("server_pass",pass.getText().toString()).putString("server_sni",extra.getText().toString().trim()).putString("mode",modes[mode.getSelectedItemPosition()]).putInt("mode_i",mode.getSelectedItemPosition()).apply();}
+        void toggle(){save();if(s.getBoolean("connected",false)){s.edit().putBoolean("connected",false).commit();Intent i=new Intent(this,AfricaVpnService.class);i.setAction("STOP");startService(i);status.setText("DISCONNECTED");return;}Intent i=android.net.VpnService.prepare(this);if(i!=null)startActivityForResult(i,1);else startVpn();}
+        void startVpn(){startService(new Intent(this,AfricaVpnService.class));s.edit().putBoolean("connected",true).apply();status.setText("CONNECTING...");status.setTextColor(0xFFFFC107);}
         protected void onActivityResult(int q,int r,Intent d){super.onActivityResult(q,r,d);if(q==1&&r==RESULT_OK)startVpn();}}
         JAVA
         cat > $J/AfricaVpnService.java <<'JAVA'
         package com.mrramsen.africavpn;
         import android.content.*;import android.net.*;import android.os.*;import android.widget.Toast;import com.jcraft.jsch.*;import hev.htproxy.TProxyService;import java.io.*;import java.net.*;import java.util.*;import javax.net.ssl.*;
         public class AfricaVpnService extends VpnService{volatile boolean run;ParcelFileDescriptor tun;Session ses;ServerSocket socks;
-        public int onStartCommand(Intent i,int f,int id){if(i!=null&&"STOP".equals(i.getAction())){stopAll();stopSelf();return START_NOT_STICKY;}run=true;new Thread(this::engine).start();return START_STICKY;}
+        public int onStartCommand(Intent i,int f,int id){if(i!=null&&"STOP".equals(i.getAction())){toast("Stopping");new Thread(()->{try{TProxyService.TProxyStopService();}catch(Exception e){}try{Thread.sleep(500);}catch(Exception e){}Process.killProcess(Process.myPid());}).start();return START_NOT_STICKY;}run=true;new Thread(this::engine).start();return START_STICKY;}
         void toast(String m){new Handler(Looper.getMainLooper()).post(()->Toast.makeText(this,m,Toast.LENGTH_LONG).show());}
         int rd(InputStream in)throws Exception{int x=in.read();if(x<0)throw new EOFException();return x;}
-        void startSocks()throws Exception{socks=new ServerSocket(1080,50,InetAddress.getByName("127.0.0.1"));new Thread(()->{while(run){try{Socket c=socks.accept();new Thread(()->handle(c)).start();}catch(Exception e){}}}).start();}
+        void startSocks()throws Exception{socks=new ServerSocket(1080,50,InetAddress.getByName("127.0.0.1"));new Thread(()->{while(run){try{Socket c=socks.accept();toast("SOCKS connection");new Thread(()->handle(c)).start();}catch(Exception e){}}}).start();}
         void handle(Socket c){try{InputStream in=c.getInputStream();OutputStream out=c.getOutputStream();rd(in);int n=rd(in);for(int i=0;i<n;i++)rd(in);out.write(new byte[]{5,0});out.flush();rd(in);int cmd=rd(in);rd(in);int atyp=rd(in);String dst="";
         if(atyp==1){byte[] a=new byte[4];in.read(a);dst=InetAddress.getByAddress(a).getHostAddress();}else if(atyp==3){int l=rd(in);byte[] a=new byte[l];in.read(a);dst=new String(a);}else if(atyp==4){byte[] a=new byte[16];in.read(a);dst=InetAddress.getByAddress(a).getHostAddress();}
-        int dp=(rd(in)<<8)|rd(in);if(cmd!=1){c.close();return;}ChannelDirectTCPIP ch=(ChannelDirectTCPIP)ses.openChannel("direct-tcpip");ch.setHost(dst);ch.setPort(dp);ch.setInputStream(in);ch.setOutputStream(out);out.write(new byte[]{5,0,0,1,0,0,0,0,0,0});out.flush();ch.connect(15000);}catch(Exception e){try{c.close();}catch(Exception x){}}}
+        int dp=(rd(in)<<8)|rd(in);toast("SOCKS "+dst+":"+dp);if(cmd!=1){c.close();return;}ChannelDirectTCPIP ch=(ChannelDirectTCPIP)ses.openChannel("direct-tcpip");ch.setHost(dst);ch.setPort(dp);ch.setInputStream(in);ch.setOutputStream(out);out.write(new byte[]{5,0,0,1,0,0,0,0,0,0});out.flush();ch.connect(15000);}catch(Exception e){toast("SOCKS err "+e);try{c.close();}catch(Exception x){}}}
         void engine(){try{SharedPreferences s=getSharedPreferences("cfg",0);String mode=s.getString("mode","SSH");String host=s.getString("server_host","").trim();String user=s.getString("server_user","").trim();String pass=s.getString("server_pass","");String ex=s.getString("server_sni","").trim();int port=Integer.parseInt(s.getString("server_port","443").trim());String shost;int sport;String suser="",spass="";
         if(mode.equals("SOCKS5")){shost=host;sport=port;suser=user;spass=pass;}
         else if(mode.startsWith("SSH")||mode.equals("Payload")){String sni=ex.contains("[")?host:(ex.isEmpty()?host:ex);String payload=ex.contains("[")?ex:"";toast("Connecting "+host);ses=new JSch().getSession(user,host,port);ses.setPassword(pass);Properties c=new Properties();c.put("StrictHostKeyChecking","no");ses.setConfig(c);final String fsni=sni,fpay=payload;final int fport=port;
@@ -71,12 +70,13 @@ jobs:
         if(!suser.isEmpty())cfg+=" username: '"+suser+"'\n password: '"+spass+"'\n";
         cfg+="mapdns:\n address: 198.18.0.2\n port: 53\n network: 240.0.0.0\n netmask: 240.0.0.0\n cache-size: 10000\nmisc:\n log-level: warn\n";
         File f=new File(getFilesDir(),"hev.yml");FileWriter w=new FileWriter(f);w.write(cfg);w.close();
-        toast("AFRICA VPN Connected");
-        boolean ok=TProxyService.TProxyStartService(f.getAbsolutePath(),tun.detachFd());
-        toast("Engine stopped "+ok);
+        int fd=tun.detachFd();toast("AFRICA VPN Connected");
+        new Thread(()->{try{Thread.sleep(3000);toast("Running: "+TProxyService.TProxyIsRunning());}catch(Exception e){}}).start();
+        boolean ok=TProxyService.TProxyStartService(f.getAbsolutePath(),fd);
+        toast("Engine returned "+ok+" Running: "+TProxyService.TProxyIsRunning());
         }catch(Exception e){toast("Error: "+e);}}
-        void stopAll(){run=false;try{TProxyService.TProxyStopService();}catch(Exception e){}try{socks.close();}catch(Exception e){}try{ses.disconnect();}catch(Exception e){}try{tun.close();}catch(Exception e){}}
-        public void onDestroy(){stopAll();super.onDestroy();}}
+        public void onRevoke(){Process.killProcess(Process.myPid());}
+        public void onDestroy(){super.onDestroy();}}
         JAVA
         python3 - <<'PY'
         p='app/src/main/AndroidManifest.xml';x=open(p).read()
