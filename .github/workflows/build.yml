@@ -51,7 +51,7 @@ jobs:
         package com.mrramsen.africavpn;
         import android.content.*;import android.net.*;import android.os.*;import android.widget.Toast;import com.jcraft.jsch.*;import hev.htproxy.TProxyService;import java.io.*;import java.net.*;import java.util.*;import javax.net.ssl.*;
         public class AfricaVpnService extends VpnService{volatile boolean run;ParcelFileDescriptor tun;Session ses;ServerSocket socks;
-        public int onStartCommand(Intent i,int f,int id){if(i!=null&&"STOP".equals(i.getAction())){toast("Stopping");new Thread(()->{try{TProxyService.TProxyStopService();}catch(Exception e){}try{Thread.sleep(500);}catch(Exception e){}Process.killProcess(Process.myPid());}).start();return START_NOT_STICKY;}run=true;new Thread(this::engine).start();return START_STICKY;}
+        public int onStartCommand(Intent i,int f,int id){if(i!=null&&"STOP".equals(i.getAction())){toast("Stopping");new Thread(()->{try{TProxyService.TProxyStopService();}catch(Exception e){}try{Thread.sleep(500);}catch(Exception e){}android.os.Process.killProcess(android.os.Process.myPid());}).start();return START_NOT_STICKY;}run=true;new Thread(this::engine).start();return START_STICKY;}
         void toast(String m){new Handler(Looper.getMainLooper()).post(()->Toast.makeText(this,m,Toast.LENGTH_LONG).show());}
         int rd(InputStream in)throws Exception{int x=in.read();if(x<0)throw new EOFException();return x;}
         void startSocks()throws Exception{socks=new ServerSocket(1080,50,InetAddress.getByName("127.0.0.1"));new Thread(()->{while(run){try{Socket c=socks.accept();toast("SOCKS connection");new Thread(()->handle(c)).start();}catch(Exception e){}}}).start();}
@@ -75,7 +75,7 @@ jobs:
         boolean ok=TProxyService.TProxyStartService(f.getAbsolutePath(),fd);
         toast("Engine returned "+ok+" Running: "+TProxyService.TProxyIsRunning());
         }catch(Exception e){toast("Error: "+e);}}
-        public void onRevoke(){Process.killProcess(Process.myPid());}
+        public void onRevoke(){android.os.Process.killProcess(android.os.Process.myPid());}
         public void onDestroy(){super.onDestroy();}}
         JAVA
         python3 - <<'PY'
