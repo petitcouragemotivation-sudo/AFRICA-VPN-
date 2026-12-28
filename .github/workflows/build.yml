@@ -61,8 +61,7 @@ jobs:
         ac.addView(tv("▤ "+o.optString("remarks")+" >",16,TX()));ac.addView(tv(o.optString("host")+":"+o.optString("port")+"  "+o.optString("protocol"),13,0xFF9E9E9E));
         pingT=tv("Ping "+o.optString("ping","-"),14,TX());ac.addView(pingT);
         TextView pg=tv("Ping",16,GR());pg.setGravity(17);pg.setOnClickListener(q->{pingT.setText("Ping ...");ping(s.getInt("sel",0));});ac.addView(pg);ac.setOnClickListener(q->show(1));
-        LinearLayout sp=new LinearLayout(this);down=tv("DOWNLINK\n⌄ -",14,GR());down.setGravity(17);down.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));up=tv("UPLINK\n⌃ -",14,0xFFFFC107);up.setGravity(17);up.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));sp.addView(down);sp.addView(up);p.addView(sp);upd();}
-        void configs(LinearLayout p){JSONArray a=cfgs();LinearLayout top=new LinearLayout(this);TextView tt=tv("Ping · Tested",13,0xFF9E9E9E);tt.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));TextView all=tv("Ping all",14,GR());all.setOnClickListener(q->{for(int i=0;i<a.length();i++)ping(i);});top.addView(tt);top.addView(all);p.addView(top);
+        LinearLayout sp=new LinearLayout(this);down=tv("DOWNLINK\n⌄ -",14,GR());down.setGravity(17);down.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));up=tv("UPLINK\n⌃ -",14,0xFFFFC107);up.setGravity(17);up.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));sp.addView(down);sp.addView(up);p.addView(sp);upd();}        void configs(LinearLayout p){JSONArray a=cfgs();LinearLayout top=new LinearLayout(this);TextView tt=tv("Ping · Tested",13,0xFF9E9E9E);tt.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));TextView all=tv("Ping all",14,GR());all.setOnClickListener(q->{for(int i=0;i<a.length();i++)ping(i);});top.addView(tt);top.addView(all);p.addView(top);
         for(int i=0;i<a.length();i++){final int idx=i;JSONObject o=a.optJSONObject(i);LinearLayout c=card(p);if(idx==s.getInt("sel",0))c.setBackground(bg(CARD(),18,GR()));
         c.addView(tv((idx==s.getInt("sel",0)?"● ":"○ ")+o.optString("remarks"),16,TX()));c.addView(tv(o.optString("host")+":"+o.optString("port")+" "+o.optString("protocol")+" Ping "+o.optString("ping","-"),13,0xFF9E9E9E));
         LinearLayout r=new LinearLayout(this);
@@ -139,30 +138,4 @@ jobs:
         else if(proto.equals("VLESS"))out="{\"protocol\":\"vless\",\"settings\":{\"vnext\":[{\"address\":\""+host+"\",\"port\":"+port+",\"users\":[{\"id\":\""+id+"\",\"encryption\":\"none\""+(ep(4).isEmpty()?"":",\"flow\":\""+ep(4)+"\"")+"}]}]},"+stream+"}";
         else if(proto.equals("Trojan"))out="{\"protocol\":\"trojan\",\"settings\":{\"servers\":[{\"address\":\""+host+"\",\"port\":"+port+",\"password\":\""+id+"\"}]},"+stream+"}";
         else out="{\"protocol\":\"shadowsocks\",\"settings\":{\"servers\":[{\"address\":\""+host+"\",\"port\":"+port+",\"method\":\""+(pass.isEmpty()?"aes-256-gcm":pass)+"\",\"password\":\""+id+"\"}]},"+stream+"}";
-        String cfg="{\"log\":{\"loglevel\":\"warning\"},\"dns\":{\"servers\":[\"8.8.8.8\"]},\"inbounds\":[{\"listen\":\"127.0.0.1\",\"port\":10808,\"protocol\":\"socks\",\"settings\":{\"udp\":true},\"sniffing\":{\"enabled\":true,\"destOverride\":[\"http\",\"tls\"]}}],\"outbounds\":["+out+",{\"protocol\":\"freedom\",\"tag\":\"direct\"}]}";
-        File f=new File(getFilesDir(),"xray.json");FileWriter w=new FileWriter(f);w.write(cfg);w.close();log("Starting Xray "+proto+" "+net+" "+(real?"reality":tls?"tls":"none")+" sni="+sni+" host="+hh+" path="+path);
-        String bin=getApplicationInfo().nativeLibraryDir+"/libxray.so";java.lang.Process p=new ProcessBuilder(bin,"run","-c",f.getAbsolutePath()).redirectErrorStream(true).start();
-        new Thread(()->{try{BufferedReader br=new BufferedReader(new InputStreamReader(p.getInputStream()));String l;while((l=br.readLine())!=null)log("Xray: "+l);}catch(Exception e){}}).start();
-        for(int i=0;i<20;i++){try{Socket sk=new Socket();sk.connect(new InetSocketAddress("127.0.0.1",10808),500);sk.close();log("Xray started OK");return 10808;}catch(Exception e){Thread.sleep(500);}}
-        throw new Exception("Xray not started, check logs above");}
-        void engine(){try{SharedPreferences s=getSharedPreferences("cfg",0);proto=s.getString("protocol","SSH-Direct");host=s.getString("server_host","").trim();user=s.getString("server_user","").trim();pass=s.getString("server_pass","");ex=s.getString("server_sni","").trim();port=Integer.parseInt(s.getString("server_port","8181").trim());String sh;int sp;String su="",spa="";
-        log("Connecting...");log("Protocol: "+proto);
-        if(proto.equals("SOCKS")){sh=host;sp=port;su=user;spa=pass;}
-        else if(proto.startsWith("SSH")){boolean tls=proto.contains("TLS");
-        try{connectSSH(tls);}catch(Exception e){if(!tls)throw e;log("TLS failed, retrying plain SSH...");connectSSH(false);}
-        log("SSH connected");sh="127.0.0.1";sp=startSocks();}
-        else if(proto.equals("VMess")||proto.equals("VLESS")||proto.equals("Trojan")||proto.equals("Shadowsocks")){sh="127.0.0.1";sp=startXray();}
-        else{log(proto+" coming next phase");s.edit().putInt("state",0).commit();return;}
-        log("Creating TUN...");Builder b=new Builder();b.setSession("AFRICA VPN");b.setMtu(8500);b.addAddress("198.18.0.1",32);b.addRoute("0.0.0.0",0);b.addDnsServer("8.8.8.8");
-        try{b.addDisallowedApplication(getPackageName());}catch(Exception e){}
-        for(String pkg:s.getString("excluded","").split(","))if(!pkg.trim().isEmpty())try{b.addDisallowedApplication(pkg.trim());}catch(Exception e){}
-        ParcelFileDescriptor tun=b.establish();log("TUN created: "+(tun!=null));if(tun==null){s.edit().putInt("state",0).commit();return;}
-        String cfg="tunnel:\n  mtu: 8500\n  ipv4: 198.18.0.1\nsocks5:\n  address: "+sh+"\n  port: "+sp+"\n  udp: 'tcp'\n"+(su.isEmpty()?"":"  username: '"+su+"'\n  password: '"+spa+"'\n")+"misc:\n  log-level: debug\n";
-        File f=new File(getFilesDir(),"hev.yml");FileWriter w=new FileWriter(f);w.write(cfg);w.close();log("Config:\n"+cfg);
-        log("Starting engine...");boolean ok=TProxyService.TProxyStartService(f.getAbsolutePath(),tun.detachFd());log("Engine start: "+ok+" Running: "+TProxyService.TProxyIsRunning());
-        if(!ok){s.edit().putInt("state",0).commit();return;}
-        s.edit().putInt("state",2).commit();log("Connected");notifyC();
-        while(run&&TProxyService.TProxyIsRunning())Thread.sleep(1000);
-        s.edit().putInt("state",0).commit();
-        }catch(Exception e){log("Error: "+e);getSharedPreferences("cfg",0).edit().putInt("state",0).commit();try{Thread.sleep(800);}catch(Exception x){}android.os.Process.killProcess(android.os.Process.myPid());}}
-        public void onRevoke(){getSharedPreferences("cfg
+        String cfg="{\"log\":{\"loglevel\":\"warning\"},\"dns\":{\"servers\":[\"8.8.8.8\"]},\"inbounds\":[
