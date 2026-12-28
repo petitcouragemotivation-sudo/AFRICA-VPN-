@@ -192,7 +192,7 @@ jobs:
         PY
     - run: |
         python3 - <<'PY'
-        p='app/src/main/java/com/africa/vpn/AfricaVpnService.java';x=open(p).read()
+        import glob;p=glob.glob('app/src/main/java/**/AfricaVpnService.java',recursive=True)[0];x=open(p).read()
         x=x.replace('\\"inbounds\\"','\\"dns\\":{\\"servers\\":[\\"8.8.8.8\\",\\"1.1.1.1\\"],\\"queryStrategy\\":\\"UseIPv4\\"},\\"inbounds\\"')
         x=x.replace('\\"outbounds\\":[{\\"','\\"outbounds\\":[{\\"domainStrategy\\":\\"UseIPv4\\",\\"')
         x=x.replace("udp: 'tcp'","udp: 'udp'");open(p,'w').write(x);print('dns' in x)
