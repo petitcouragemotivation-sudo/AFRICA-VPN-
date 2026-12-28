@@ -14,7 +14,7 @@ jobs:
         python3 -c "import glob,os; [os.rename(f,'app/src/main/res/drawable-nodpi/cover'+os.path.splitext(f)[1].lower().replace('.jpeg','.jpg')) for f in glob.glob('app/src/main/res/drawable-nodpi/*') if f.lower().endswith(('.jpg','.jpeg','.png','.webp')) and 'cover.' not in f]"
         curl -L -o /tmp/hev.aar https://github.com/heiher/hev-socks5-tunnel/releases/download/2.19.0/hev-socks5-tunnel.aar
         rm -rf /tmp/aar;mkdir /tmp/aar;cd /tmp/aar;unzip -q /tmp/hev.aar;unzip -l classes.jar;cp jni/arm64-v8a/libhev-socks5-tunnel.so $GITHUB_WORKSPACE/app/src/main/jniLibs/arm64-v8a/;cp classes.jar $GITHUB_WORKSPACE/app/libs/hev.jar;cd $GITHUB_WORKSPACE
-        curl -L -o /tmp/xray.zip https://github.com/XTLS/Xray-core/releases/latest/download/Xray-android-arm64-v8a.zip;rm -rf /tmp/xray;mkdir /tmp/xray;cd /tmp/xray;unzip -q /tmp/xray.zip;ls -lh;cp xray $GITHUB_WORKSPACE/app/src/main/jniLibs/arm64-v8a/libxray.so;chmod +x $GITHUB_WORKSPACE/app/src/main/jniLibs/arm64-v8a/libxray.so;cd $GITHUB_WORKSPACE
+        curl -L -o /tmp/xray.zip https://github.com/XTLS/Xray-core/releases/download/v24.12.18/Xray-android-arm64-v8a.zip;rm -rf /tmp/xray;mkdir /tmp/xray;cd /tmp/xray;unzip -q /tmp/xray.zip;ls -lh;cp xray $GITHUB_WORKSPACE/app/src/main/jniLibs/arm64-v8a/libxray.so;chmod +x $GITHUB_WORKSPACE/app/src/main/jniLibs/arm64-v8a/libxray.so;cd $GITHUB_WORKSPACE
         curl -L -o app/libs/jsch.jar https://repo1.maven.org/maven2/com/github/mwiede/jsch/0.2.21/jsch-0.2.21.jar
         printf "\ndependencies { implementation files('libs/hev.jar') }\n" >> app/build.gradle;cat app/build.gradle
         cat > $J/MainActivity.java <<'JAVA'
@@ -76,8 +76,8 @@ jobs:
         add.setOnClickListener(q->new AlertDialog.Builder(this).setTitle("Add config").setItems(new CharSequence[]{"Add subscription","Import config from Clipboard","Import config from QR Code","Import config file (.africa)","＋ Add config manually","New connection group"},(d,w)->{if(w==4)new AlertDialog.Builder(this).setTitle("Add config manually").setItems(new CharSequence[]{"V2Ray Config","SSH Config"},(d2,w2)->{edit=-1;form(w2==1);}).show();else if(w==1)imp();else Toast.makeText(this,"Coming soon",0).show();}).setNegativeButton("Cancel",null).show());}
         String qp(String x,String k){for(String a:x.split("&")){String[] kv=a.split("=",2);if(kv.length>1&&kv[0].equals(k))try{return URLDecoder.decode(kv[1],"UTF-8");}catch(Exception e){}}return "";}
         void imp(){try{String x=((ClipboardManager)getSystemService(CLIPBOARD_SERVICE)).getPrimaryClip().getItemAt(0).getText().toString().trim();JSONObject o=new JSONObject();o.put("remarks","Imported SSH");o.put("protocol","SSH-Direct");o.put("port","8181");o.put("extra","");o.put("ping","-");
-        if(x.startsWith("vmess://")){JSONObject v=new JSONObject(new String(android.util.Base64.decode(x.substring(8),0)));o.put("remarks",v.optString("ps","VMess"));o.put("protocol","VMess");o.put("host",v.optString("add"));o.put("port",v.optString("port"));o.put("user",v.optString("id"));o.put("pass","");o.put("extra",(v.optString("net").equals("ws")?v.optString("path","/"):"")+"@@"+(v.optString("host").isEmpty()?v.optString("sni"):v.optString("host"))+"@@"+v.optString("tls"));}
-        else if(x.startsWith("vless://")||x.startsWith("trojan://")){boolean vl=x.startsWith("vless://");URI u=new URI(x);String q=u.getRawQuery()==null?"":u.getRawQuery();o.put("remarks",u.getFragment()==null?(vl?"VLESS":"Trojan"):URLDecoder.decode(u.getFragment(),"UTF-8"));o.put("protocol",vl?"VLESS":"Trojan");o.put("host",u.getHost());o.put("port",""+u.getPort());o.put("user",URLDecoder.decode(u.getUserInfo(),"UTF-8"));o.put("pass","");String sn=qp(q,"sni");if(sn.isEmpty())sn=qp(q,"host");o.put("extra",(qp(q,"type").equals("ws")?(qp(q,"path").isEmpty()?"/":qp(q,"path")):"")+"@@"+sn+"@@"+qp(q,"security"));}
+        if(x.startsWith("vmess://")){JSONObject v=new JSONObject(new String(android.util.Base64.decode(x.substring(8),0)));o.put("remarks",v.optString("ps","VMess"));o.put("protocol","VMess");o.put("host",v.optString("add"));o.put("port",v.optString("port"));o.put("user",v.optString("id"));o.put("pass","");o.put("extra",(v.optString("net").equals("ws")?v.optString("path","/"):v.optString("path"))+"@@"+(v.optString("sni").isEmpty()?v.optString("host"):v.optString("sni"))+"@@"+v.optString("tls")+"@@"+v.optString("host")+"@@@"+v.optString("net"));}
+        else if(x.startsWith("vless://")||x.startsWith("trojan://")){boolean vl=x.startsWith("vless://");URI u=new URI(x);String q=u.getRawQuery()==null?"":u.getRawQuery();o.put("remarks",u.getFragment()==null?(vl?"VLESS":"Trojan"):URLDecoder.decode(u.getFragment(),"UTF-8"));o.put("protocol",vl?"VLESS":"Trojan");o.put("host",u.getHost());o.put("port",""+u.getPort());o.put("user",URLDecoder.decode(u.getUserInfo(),"UTF-8"));o.put("pass","");String tp=qp(q,"type");if(tp.isEmpty())tp="tcp";String pa=qp(q,"path");if(tp.equals("grpc"))pa=qp(q,"serviceName");if(tp.equals("ws")&&pa.isEmpty())pa="/";o.put("extra",pa+"@@"+qp(q,"sni")+"@@"+qp(q,"security")+"@@"+qp(q,"host")+"@@"+qp(q,"flow")+"@@"+tp+"@@"+qp(q,"pbk")+"@@"+qp(q,"sid")+"@@"+qp(q,"fp"));}
         else if(x.startsWith("ss://")){String b=x.substring(5);String name="Shadowsocks";if(b.contains("#")){name=URLDecoder.decode(b.split("#",2)[1],"UTF-8");b=b.split("#",2)[0];}if(b.contains("?"))b=b.split("\\?",2)[0];String dec=b.contains("@")?new String(android.util.Base64.decode(b.split("@")[0],0))+"@"+b.split("@",2)[1]:new String(android.util.Base64.decode(b,0));java.util.regex.Matcher mm=java.util.regex.Pattern.compile("([^:]+):([^@]+)@([^:]+):(\\d+)").matcher(dec);if(mm.find()){o.put("remarks",name);o.put("protocol","Shadowsocks");o.put("user",mm.group(2));o.put("pass",mm.group(1));o.put("host",mm.group(3));o.put("port",mm.group(4));o.put("extra","@@@");}}
         else{java.util.regex.Matcher m=java.util.regex.Pattern.compile("ssh://([^:@]+):([^@]+)@([^:/]+):(\\d+)").matcher(x);
         if(m.find()){o.put("user",URLDecoder.decode(m.group(1),"UTF-8"));o.put("pass",URLDecoder.decode(m.group(2),"UTF-8"));o.put("host",m.group(3));o.put("port",m.group(4));}
@@ -131,18 +131,20 @@ jobs:
         if(tls){SSLSocket ssl=(SSLSocket)((SSLSocketFactory)SSLSocketFactory.getDefault()).createSocket(raw,hh,p,true);SSLParameters pa=ssl.getSSLParameters();pa.setServerNames(Collections.singletonList(new SNIHostName(sni)));ssl.setSSLParameters(pa);ssl.startHandshake();log("TLS SNI: "+sni);return ssl;}return raw;}
         public InputStream getInputStream(Socket s)throws IOException{return s.getInputStream();}public OutputStream getOutputStream(Socket s)throws IOException{return s.getOutputStream();}});
         ses.connect(20000);}
-        int startXray()throws Exception{String id=user.isEmpty()?pass:user;String[] ep=(ex+"@@@@").split("@@");String path=ep[0].startsWith("/")?ep[0]:(ex.startsWith("/")?ex:"/");String sni=ep.length>1&&!ep[1].isEmpty()?ep[1]:(ex.startsWith("/")||ex.isEmpty()||ex.contains("@@")?host:ex);boolean ws=path.startsWith("/")&&(ep[0].startsWith("/")||ex.startsWith("/"));boolean tls=port==443||proto.equals("Trojan")||(ep.length>2&&ep[2].equals("tls"));
-        String stream="\"streamSettings\":{\"network\":\""+(ws?"ws":"tcp")+"\",\"security\":\""+(tls?"tls":"none")+"\""+(tls?",\"tlsSettings\":{\"serverName\":\""+sni+"\"}":"")+(ws?",\"wsSettings\":{\"path\":\""+path+"\",\"headers\":{\"Host\":\""+sni+"\"}}":"")+"}";
+        String ep(int i){String[] a=(ex+"@@@@@@@@@@@@@@@@").split("@@",-1);return i<a.length?a[i]:"";}
+        int startXray()throws Exception{String id=user.isEmpty()?pass:user;String path=ep(0).startsWith("/")?ep(0):(ex.startsWith("/")?ex:"/");String sni=!ep(1).isEmpty()?ep(1):(!ep(3).isEmpty()?ep(3):(ex.startsWith("/")||ex.isEmpty()||ex.contains("@@")?host:ex));String hh=!ep(3).isEmpty()?ep(3):sni;String sec=ep(2);String net=ep(5);if(net.isEmpty())net=(ep(0).startsWith("/")||ex.startsWith("/"))?"ws":"tcp";if(net.equals("xhttp"))net="splithttp";boolean tls=sec.equals("tls")||(sec.isEmpty()&&(port==443||proto.equals("Trojan")));boolean real=sec.equals("reality");
+        String stream="\"streamSettings\":{\"network\":\""+net+"\",\"security\":\""+(real?"reality":tls?"tls":"none")+"\""+(tls?",\"tlsSettings\":{\"serverName\":\""+sni+"\",\"allowInsecure\":true,\"fingerprint\":\""+(ep(8).isEmpty()?"chrome":ep(8))+"\"}":"")+(real?",\"realitySettings\":{\"serverName\":\""+sni+"\",\"fingerprint\":\""+(ep(8).isEmpty()?"chrome":ep(8))+"\",\"publicKey\":\""+ep(6)+"\",\"shortId\":\""+ep(7)+"\"}":"")+(net.equals("ws")?",\"wsSettings\":{\"path\":\""+path+"\",\"headers\":{\"Host\":\""+hh+"\"}}":"")+(net.equals("grpc")?",\"grpcSettings\":{\"serviceName\":\""+ep(0)+"\",\"authority\":\""+hh+"\"}":"")+(net.equals("splithttp")?",\"splithttpSettings\":{\"path\":\""+path+"\",\"host\":\""+hh+"\"}":"")+"}";
         String out;
         if(proto.equals("VMess"))out="{\"protocol\":\"vmess\",\"settings\":{\"vnext\":[{\"address\":\""+host+"\",\"port\":"+port+",\"users\":[{\"id\":\""+id+"\",\"alterId\":0,\"security\":\"auto\"}]}]},"+stream+"}";
-        else if(proto.equals("VLESS"))out="{\"protocol\":\"vless\",\"settings\":{\"vnext\":[{\"address\":\""+host+"\",\"port\":"+port+",\"users\":[{\"id\":\""+id+"\",\"encryption\":\"none\"}]}]},"+stream+"}";
+        else if(proto.equals("VLESS"))out="{\"protocol\":\"vless\",\"settings\":{\"vnext\":[{\"address\":\""+host+"\",\"port\":"+port+",\"users\":[{\"id\":\""+id+"\",\"encryption\":\"none\""+(ep(4).isEmpty()?"":",\"flow\":\""+ep(4)+"\"")+"}]}]},"+stream+"}";
         else if(proto.equals("Trojan"))out="{\"protocol\":\"trojan\",\"settings\":{\"servers\":[{\"address\":\""+host+"\",\"port\":"+port+",\"password\":\""+id+"\"}]},"+stream+"}";
         else out="{\"protocol\":\"shadowsocks\",\"settings\":{\"servers\":[{\"address\":\""+host+"\",\"port\":"+port+",\"method\":\""+(pass.isEmpty()?"aes-256-gcm":pass)+"\",\"password\":\""+id+"\"}]},"+stream+"}";
-        String cfg="{\"log\":{\"loglevel\":\"warning\"},\"inbounds\":[{\"listen\":\"127.0.0.1\",\"port\":10808,\"protocol\":\"socks\",\"settings\":{\"udp\":true}}],\"outbounds\":["+out+"]}";
-        File f=new File(getFilesDir(),"xray.json");FileWriter w=new FileWriter(f);w.write(cfg);w.close();log("Starting Xray "+proto+"...");
+        String cfg="{\"log\":{\"loglevel\":\"warning\"},\"dns\":{\"servers\":[\"8.8.8.8\"]},\"inbounds\":[{\"listen\":\"127.0.0.1\",\"port\":10808,\"protocol\":\"socks\",\"settings\":{\"udp\":true},\"sniffing\":{\"enabled\":true,\"destOverride\":[\"http\",\"tls\"]}}],\"outbounds\":["+out+",{\"protocol\":\"freedom\",\"tag\":\"direct\"}]}";
+        File f=new File(getFilesDir(),"xray.json");FileWriter w=new FileWriter(f);w.write(cfg);w.close();log("Starting Xray "+proto+" "+net+" "+(real?"reality":tls?"tls":"none")+" sni="+sni+" host="+hh+" path="+path);
         String bin=getApplicationInfo().nativeLibraryDir+"/libxray.so";java.lang.Process p=new ProcessBuilder(bin,"run","-c",f.getAbsolutePath()).redirectErrorStream(true).start();
         new Thread(()->{try{BufferedReader br=new BufferedReader(new InputStreamReader(p.getInputStream()));String l;while((l=br.readLine())!=null)log("Xray: "+l);}catch(Exception e){}}).start();
-        Thread.sleep(1500);log("Xray started");return 10808;}
+        for(int i=0;i<20;i++){try{Socket sk=new Socket();sk.connect(new InetSocketAddress("127.0.0.1",10808),500);sk.close();log("Xray started OK");return 10808;}catch(Exception e){Thread.sleep(500);}}
+        throw new Exception("Xray not started, check logs above");}
         void engine(){try{SharedPreferences s=getSharedPreferences("cfg",0);proto=s.getString("protocol","SSH-Direct");host=s.getString("server_host","").trim();user=s.getString("server_user","").trim();pass=s.getString("server_pass","");ex=s.getString("server_sni","").trim();port=Integer.parseInt(s.getString("server_port","8181").trim());String sh;int sp;String su="",spa="";
         log("Connecting...");log("Protocol: "+proto);
         if(proto.equals("SOCKS")){sh=host;sp=port;su=user;spa=pass;}
@@ -163,32 +165,4 @@ jobs:
         while(run&&TProxyService.TProxyIsRunning())Thread.sleep(1000);
         s.edit().putInt("state",0).commit();
         }catch(Exception e){log("Error: "+e);getSharedPreferences("cfg",0).edit().putInt("state",0).commit();try{Thread.sleep(800);}catch(Exception x){}android.os.Process.killProcess(android.os.Process.myPid());}}
-        public void onRevoke(){getSharedPreferences("cfg",0).edit().putInt("state",0).commit();android.os.Process.killProcess(android.os.Process.myPid());}}
-        JAVA
-        pip install -q Pillow
-        python3 - <<'PY'
-        import re,os,glob,shutil
-        from PIL import Image
-        for d in glob.glob('app/src/main/res/mipmap-anydpi*'):shutil.rmtree(d)
-        for f in glob.glob('app/src/main/res/drawable*/ic_launcher*'):os.remove(f)
-        src=Image.open(glob.glob('app/src/main/res/drawable-nodpi/cover.*')[0]).convert('RGB');w,h=src.size
-        icon=src.crop((int(w*.08),int(h*.10),int(w*.92),int(h*.10)+int(w*.84)))
-        for d,sz in [('mipmap-mdpi',48),('mipmap-hdpi',72),('mipmap-xhdpi',96),('mipmap-xxhdpi',144),('mipmap-xxxhdpi',192)]:
-         os.makedirs('app/src/main/res/'+d,exist_ok=True);icon.resize((sz,sz)).save('app/src/main/res/'+d+'/africa_icon.png')
-        p='app/src/main/AndroidManifest.xml';x=open(p).read()
-        for q in ['INTERNET','FOREGROUND_SERVICE','FOREGROUND_SERVICE_DATA_SYNC','POST_NOTIFICATIONS','QUERY_ALL_PACKAGES']:
-         if 'android.permission.'+q not in x:x=x.replace('<application','<uses-permission android:name="android.permission.'+q+'"/>\n<application',1)
-        if 'extractNativeLibs' not in x:x=x.replace('<application','<application android:extractNativeLibs="true"',1)
-        x=re.sub(r'\s*android:(roundIcon|icon)="[^"]*"','',x)
-        x=x.replace('<application','<application android:icon="@mipmap/africa_icon" android:roundIcon="@mipmap/africa_icon"',1)
-        x=re.sub(r'android:label="[^"]*"','android:label="AFRICA VPN"',x,count=1)
-        if 'AfricaVpnService' not in x:x=x.replace('</application>','<service android:name=".AfricaVpnService" android:permission="android.permission.BIND_VPN_SERVICE" android:exported="true" android:foregroundServiceType="dataSync"><intent-filter><action android:name="android.net.VpnService"/></intent-filter></service></application>')
-        elif 'foregroundServiceType' not in x:x=x.replace('android:name=".AfricaVpnService"','android:name=".AfricaVpnService" android:foregroundServiceType="dataSync"',1)
-        open(p,'w').write(x);g='app/build.gradle';y=open(g).read()
-        if 'useLegacyPackaging' not in y:open(g,'w').write(y.replace('android {','android {\n packagingOptions { jniLibs { useLegacyPackaging = true } }',1))
-        print('ok')
-        PY
-    - uses: gradle/actions/setup-gradle@v3
-    - run: gradle assembleDebug --stacktrace
-    - uses: actions/upload-artifact@v4
-      with: {name: AFRICA-VPN, path: 'app/build/outputs/apk/debug/*.apk'}
+        public void onRevoke(){getSharedPreferences("cfg
