@@ -136,7 +136,7 @@ jobs:
         else out="{\"protocol\":\"shadowsocks\",\"settings\":{\"servers\":[{\"address\":\""+host+"\",\"port\":"+port+",\"method\":\"aes-256-gcm\",\"password\":\""+id+"\"}]},"+stream+"}";
         String cfg="{\"log\":{\"loglevel\":\"warning\"},\"inbounds\":[{\"listen\":\"127.0.0.1\",\"port\":10808,\"protocol\":\"socks\",\"settings\":{\"udp\":true}}],\"outbounds\":["+out+"]}";
         File f=new File(getFilesDir(),"xray.json");FileWriter w=new FileWriter(f);w.write(cfg);w.close();log("Starting Xray "+proto+"...");
-        String bin=getApplicationInfo().nativeLibraryDir+"/libxray.so";Process p=new ProcessBuilder(bin,"run","-c",f.getAbsolutePath()).redirectErrorStream(true).start();
+        String bin=getApplicationInfo().nativeLibraryDir+"/libxray.so";java.lang.Process p=new ProcessBuilder(bin,"run","-c",f.getAbsolutePath()).redirectErrorStream(true).start();
         new Thread(()->{try{BufferedReader br=new BufferedReader(new InputStreamReader(p.getInputStream()));String l;while((l=br.readLine())!=null)log("Xray: "+l);}catch(Exception e){}}).start();
         Thread.sleep(1500);log("Xray started");return 10808;}
         void engine(){try{SharedPreferences s=getSharedPreferences("cfg",0);proto=s.getString("protocol","SSH-Direct");host=s.getString("server_host","").trim();user=s.getString("server_user","").trim();pass=s.getString("server_pass","");ex=s.getString("server_sni","").trim();port=Integer.parseInt(s.getString("server_port","8181").trim());String sh;int sp;String su="",spa="";
