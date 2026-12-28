@@ -10,14 +10,13 @@ jobs:
     - name: Engine
       run: |
         set -e
-        J=app/src/main/java/com/mrramsen/africavpn;mkdir -p $J app/libs app/src/main/jniLibs/arm64-v8a app/src/main/java/hev/htproxy app/src/main/res/drawable-nodpi
+        J=app/src/main/java/com/mrramsen/africavpn;mkdir -p $J app/libs app/src/main/jniLibs/arm64-v8a app/src/main/res/drawable-nodpi;rm -rf app/src/main/java/hev
         python3 -c "import glob,os; [os.rename(f,'app/src/main/res/drawable-nodpi/cover'+os.path.splitext(f)[1].lower().replace('.jpeg','.jpg')) for f in glob.glob('app/src/main/res/drawable-nodpi/*') if f.lower().endswith(('.jpg','.jpeg','.png','.webp')) and 'cover.' not in f]"
-        ok=0;for u in https://github.com/heiher/hev-socks5-tunnel/releases/download/2.19.0/hev-socks5-tunnel-2.19.0.aar https://github.com/heiher/hev-socks5-tunnel/releases/download/2.19.0/hev-socks5-tunnel.aar https://github.com/heiher/hev-socks5-tunnel/releases/download/2.19.0/android.aar;do echo $u;curl -L -o /tmp/hev.aar $u;if unzip -l /tmp/hev.aar|grep -q libhev;then ok=1;break;fi;done;echo AAR_OK=$ok;unzip -l /tmp/hev.aar|head -30
-        if [ $ok = 1 ];then rm -rf /tmp/aar;mkdir /tmp/aar;cd /tmp/aar;unzip -q /tmp/hev.aar;find . -name '*.so';cp $(find . -path '*arm64-v8a*libhev*.so'|head -1) $GITHUB_WORKSPACE/app/src/main/jniLibs/arm64-v8a/libhev-socks5-tunnel.so;cd $GITHUB_WORKSPACE;else rm -rf /tmp/hev;mkdir -p /tmp/hev;git clone --recursive --depth 1 https://github.com/heiher/hev-socks5-tunnel /tmp/hev/jni;NDK=$(ls -d $ANDROID_HOME/ndk/27*|head -1);cd /tmp/hev;$NDK/ndk-build APP_ABI=arm64-v8a APP_PLATFORM=android-21 -j4;cd -;cp /tmp/hev/libs/arm64-v8a/libhev-socks5-tunnel.so app/src/main/jniLibs/arm64-v8a/;fi
-        ls -lh app/src/main/jniLibs/arm64-v8a/
+        curl -L -o /tmp/hev.aar https://github.com/heiher/hev-socks5-tunnel/releases/download/2.19.0/hev-socks5-tunnel.aar
+        rm -rf /tmp/aar;mkdir /tmp/aar;cd /tmp/aar;unzip -q /tmp/hev.aar;find . -type f;cp jni/arm64-v8a/libhev-socks5-tunnel.so $GITHUB_WORKSPACE/app/src/main/jniLibs/arm64-v8a/;cp classes.jar $GITHUB_WORKSPACE/app/libs/hev.jar;cd $GITHUB_WORKSPACE
         curl -L -o app/libs/jsch.jar https://repo1.maven.org/maven2/com/github/mwiede/jsch/0.2.21/jsch-0.2.21.jar
-        grep -q jsch app/build.gradle || sed -i "s/dependencies {/dependencies {\n implementation files('libs\/jsch.jar')/" app/build.gradle
-        printf 'package hev.htproxy;\npublic class TProxyService{public static native boolean TProxyStartService(String c,int f);public static native boolean TProxyStopService();public static native boolean TProxyIsRunning();static{System.loadLibrary("hev-socks5-tunnel");}}' > app/src/main/java/hev/htproxy/TProxyService.java
+        grep -q jsch app/build.gradle || sed -i "s/dependencies {/dependencies {\n implementation files('libs\/jsch.jar','libs\/hev.jar')/" app/build.gradle
+        grep -q hev.jar app/build.gradle || sed -i "s/jsch.jar')/jsch.jar','libs\/hev.jar')/" app/build.gradle
         cat > $J/MainActivity.java <<'JAVA'
         package com.mrramsen.africavpn;
         import android.app.*;import android.content.*;import android.content.pm.*;import android.graphics.*;import android.graphics.drawable.*;import android.net.*;import android.os.*;import android.view.*;import android.widget.*;import org.json.*;import java.net.*;import java.util.*;
@@ -135,12 +134,12 @@ jobs:
         try{connectSSH(tls);}catch(Exception e){if(!tls)throw e;log("TLS failed, retrying plain SSH...");connectSSH(false);}
         log("SSH connected");sh="127.0.0.1";sp=startSocks();}
         else{log(proto+" coming next phase");s.edit().putInt("state",0).commit();return;}
-        log("Creating TUN...");Builder b=new Builder();b.setSession("AFRICA VPN");b.setMtu(8500);b.addAddress("198.18.0.1",32);b.addRoute("0.0.0.0",0);b.addDnsServer("198.18.0.2");
+        log("Creating TUN...");Builder b=new Builder();b.setSession("AFRICA VPN");b.setMtu(8500);b.addAddress("198.18.0.1",32);b.addRoute("0.0.0.0",0);b.addDnsServer("8.8.8.8");
         try{b.addDisallowedApplication(getPackageName());}catch(Exception e){}
         for(String pkg:s.getString("excluded","").split(","))if(!pkg.trim().isEmpty())try{b.addDisallowedApplication(pkg.trim());}catch(Exception e){}
         ParcelFileDescriptor tun=b.establish();log("TUN created: "+(tun!=null));if(tun==null){s.edit().putInt("state",0).commit();return;}
-        String cfg="tunnel:\n name: tun0\n mtu: 8500\n ipv4: 198.18.0.1\n icmp: 'off'\nsocks5:\n address: "+sh+"\n port: "+sp+"\n udp: 'tcp'\n"+(su.isEmpty()?"":" username: '"+su+"'\n password: '"+spa+"'\n")+"mapdns:\n address: 198.18.0.2\n port: 53\n network: 240.0.0.0\n netmask: 240.0.0.0\n cache-size: 10000\nmisc:\n log-level: warn\n task-stack-size: 24576\n";
-        File f=new File(getFilesDir(),"hev.yml");FileWriter w=new FileWriter(f);w.write(cfg);w.close();
+        String cfg="tunnel:\n  mtu: 8500\n  ipv4: 198.18.0.1\nsocks5:\n  address: "+sh+"\n  port: "+sp+"\n  udp: 'tcp'\n"+(su.isEmpty()?"":"  username: '"+su+"'\n  password: '"+spa+"'\n")+"misc:\n  log-level: debug\n";
+        File f=new File(getFilesDir(),"hev.yml");FileWriter w=new FileWriter(f);w.write(cfg);w.close();log("Config:\n"+cfg);
         log("Starting engine...");boolean ok=TProxyService.TProxyStartService(f.getAbsolutePath(),tun.detachFd());log("Engine start: "+ok+" Running: "+TProxyService.TProxyIsRunning());
         if(!ok){s.edit().putInt("state",0).commit();return;}
         s.edit().putInt("state",2).commit();log("Connected");notifyC();
