@@ -14,6 +14,7 @@ jobs:
         python3 -c "import glob,os; [os.rename(f,'app/src/main/res/drawable-nodpi/cover'+os.path.splitext(f)[1].lower().replace('.jpeg','.jpg')) for f in glob.glob('app/src/main/res/drawable-nodpi/*') if f.lower().endswith(('.jpg','.jpeg','.png','.webp')) and 'cover.' not in f]"
         curl -L -o /tmp/hev.aar https://github.com/heiher/hev-socks5-tunnel/releases/download/2.19.0/hev-socks5-tunnel.aar
         rm -rf /tmp/aar;mkdir /tmp/aar;cd /tmp/aar;unzip -q /tmp/hev.aar;unzip -l classes.jar;cp jni/arm64-v8a/libhev-socks5-tunnel.so $GITHUB_WORKSPACE/app/src/main/jniLibs/arm64-v8a/;cp classes.jar $GITHUB_WORKSPACE/app/libs/hev.jar;cd $GITHUB_WORKSPACE
+        curl -L -o /tmp/xray.zip https://github.com/XTLS/Xray-core/releases/latest/download/Xray-android-arm64-v8a.zip;rm -rf /tmp/xray;mkdir /tmp/xray;cd /tmp/xray;unzip -q /tmp/xray.zip;ls -lh;cp xray $GITHUB_WORKSPACE/app/src/main/jniLibs/arm64-v8a/libxray.so;chmod +x $GITHUB_WORKSPACE/app/src/main/jniLibs/arm64-v8a/libxray.so;cd $GITHUB_WORKSPACE
         curl -L -o app/libs/jsch.jar https://repo1.maven.org/maven2/com/github/mwiede/jsch/0.2.21/jsch-0.2.21.jar
         printf "\ndependencies { implementation files('libs/hev.jar') }\n" >> app/build.gradle;cat app/build.gradle
         cat > $J/MainActivity.java <<'JAVA'
@@ -126,12 +127,25 @@ jobs:
         if(tls){SSLSocket ssl=(SSLSocket)((SSLSocketFactory)SSLSocketFactory.getDefault()).createSocket(raw,hh,p,true);SSLParameters pa=ssl.getSSLParameters();pa.setServerNames(Collections.singletonList(new SNIHostName(sni)));ssl.setSSLParameters(pa);ssl.startHandshake();log("TLS SNI: "+sni);return ssl;}return raw;}
         public InputStream getInputStream(Socket s)throws IOException{return s.getInputStream();}public OutputStream getOutputStream(Socket s)throws IOException{return s.getOutputStream();}});
         ses.connect(20000);}
+        int startXray()throws Exception{String id=user.isEmpty()?pass:user;String path=ex.startsWith("/")?ex:"/";String sni=ex.startsWith("/")||ex.isEmpty()?host:ex;boolean ws=ex.startsWith("/");boolean tls=port==443||proto.equals("Trojan");
+        String stream="\"streamSettings\":{\"network\":\""+(ws?"ws":"tcp")+"\",\"security\":\""+(tls?"tls":"none")+"\""+(tls?",\"tlsSettings\":{\"serverName\":\""+sni+"\",\"allowInsecure\":true}":"")+(ws?",\"wsSettings\":{\"path\":\""+path+"\",\"headers\":{\"Host\":\""+sni+"\"}}":"")+"}";
+        String out;
+        if(proto.equals("VMess"))out="{\"protocol\":\"vmess\",\"settings\":{\"vnext\":[{\"address\":\""+host+"\",\"port\":"+port+",\"users\":[{\"id\":\""+id+"\",\"alterId\":0,\"security\":\"auto\"}]}]},"+stream+"}";
+        else if(proto.equals("VLESS"))out="{\"protocol\":\"vless\",\"settings\":{\"vnext\":[{\"address\":\""+host+"\",\"port\":"+port+",\"users\":[{\"id\":\""+id+"\",\"encryption\":\"none\"}]}]},"+stream+"}";
+        else if(proto.equals("Trojan"))out="{\"protocol\":\"trojan\",\"settings\":{\"servers\":[{\"address\":\""+host+"\",\"port\":"+port+",\"password\":\""+id+"\"}]},"+stream+"}";
+        else out="{\"protocol\":\"shadowsocks\",\"settings\":{\"servers\":[{\"address\":\""+host+"\",\"port\":"+port+",\"method\":\"aes-256-gcm\",\"password\":\""+id+"\"}]},"+stream+"}";
+        String cfg="{\"log\":{\"loglevel\":\"warning\"},\"inbounds\":[{\"listen\":\"127.0.0.1\",\"port\":10808,\"protocol\":\"socks\",\"settings\":{\"udp\":true}}],\"outbounds\":["+out+"]}";
+        File f=new File(getFilesDir(),"xray.json");FileWriter w=new FileWriter(f);w.write(cfg);w.close();log("Starting Xray "+proto+"...");
+        String bin=getApplicationInfo().nativeLibraryDir+"/libxray.so";Process p=new ProcessBuilder(bin,"run","-c",f.getAbsolutePath()).redirectErrorStream(true).start();
+        new Thread(()->{try{BufferedReader br=new BufferedReader(new InputStreamReader(p.getInputStream()));String l;while((l=br.readLine())!=null)log("Xray: "+l);}catch(Exception e){}}).start();
+        Thread.sleep(1500);log("Xray started");return 10808;}
         void engine(){try{SharedPreferences s=getSharedPreferences("cfg",0);proto=s.getString("protocol","SSH-Direct");host=s.getString("server_host","").trim();user=s.getString("server_user","").trim();pass=s.getString("server_pass","");ex=s.getString("server_sni","").trim();port=Integer.parseInt(s.getString("server_port","8181").trim());String sh;int sp;String su="",spa="";
         log("Connecting...");log("Protocol: "+proto);
         if(proto.equals("SOCKS")){sh=host;sp=port;su=user;spa=pass;}
         else if(proto.startsWith("SSH")){boolean tls=proto.contains("TLS");
         try{connectSSH(tls);}catch(Exception e){if(!tls)throw e;log("TLS failed, retrying plain SSH...");connectSSH(false);}
         log("SSH connected");sh="127.0.0.1";sp=startSocks();}
+        else if(proto.equals("VMess")||proto.equals("VLESS")||proto.equals("Trojan")||proto.equals("Shadowsocks")){sh="127.0.0.1";sp=startXray();}
         else{log(proto+" coming next phase");s.edit().putInt("state",0).commit();return;}
         log("Creating TUN...");Builder b=new Builder();b.setSession("AFRICA VPN");b.setMtu(8500);b.addAddress("198.18.0.1",32);b.addRoute("0.0.0.0",0);b.addDnsServer("8.8.8.8");
         try{b.addDisallowedApplication(getPackageName());}catch(Exception e){}
