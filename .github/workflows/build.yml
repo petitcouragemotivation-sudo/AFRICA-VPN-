@@ -132,7 +132,7 @@ jobs:
         public InputStream getInputStream(Socket s)throws IOException{return s.getInputStream();}public OutputStream getOutputStream(Socket s)throws IOException{return s.getOutputStream();}});
         ses.connect(20000);}
         int startXray()throws Exception{String id=user.isEmpty()?pass:user;String[] ep=(ex+"@@@@").split("@@");String path=ep[0].startsWith("/")?ep[0]:(ex.startsWith("/")?ex:"/");String sni=ep.length>1&&!ep[1].isEmpty()?ep[1]:(ex.startsWith("/")||ex.isEmpty()||ex.contains("@@")?host:ex);boolean ws=path.startsWith("/")&&(ep[0].startsWith("/")||ex.startsWith("/"));boolean tls=port==443||proto.equals("Trojan")||(ep.length>2&&ep[2].equals("tls"));
-        String stream="\"streamSettings\":{\"network\":\""+(ws?"ws":"tcp")+"\",\"security\":\""+(tls?"tls":"none")+"\""+(tls?",\"tlsSettings\":{\"serverName\":\""+sni+"\",\"allowInsecure\":true}":"")+(ws?",\"wsSettings\":{\"path\":\""+path+"\",\"headers\":{\"Host\":\""+sni+"\"}}":"")+"}";
+        String stream="\"streamSettings\":{\"network\":\""+(ws?"ws":"tcp")+"\",\"security\":\""+(tls?"tls":"none")+"\""+(tls?",\"tlsSettings\":{\"serverName\":\""+sni+"\"}":"")+(ws?",\"wsSettings\":{\"path\":\""+path+"\",\"headers\":{\"Host\":\""+sni+"\"}}":"")+"}";
         String out;
         if(proto.equals("VMess"))out="{\"protocol\":\"vmess\",\"settings\":{\"vnext\":[{\"address\":\""+host+"\",\"port\":"+port+",\"users\":[{\"id\":\""+id+"\",\"alterId\":0,\"security\":\"auto\"}]}]},"+stream+"}";
         else if(proto.equals("VLESS"))out="{\"protocol\":\"vless\",\"settings\":{\"vnext\":[{\"address\":\""+host+"\",\"port\":"+port+",\"users\":[{\"id\":\""+id+"\",\"encryption\":\"none\"}]}]},"+stream+"}";
