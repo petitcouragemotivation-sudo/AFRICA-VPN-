@@ -190,6 +190,13 @@ jobs:
         if 'useLegacyPackaging' not in y:open(g,'w').write(y.replace('android {','android {\n packagingOptions { jniLibs { useLegacyPackaging = true } }',1))
         print('ok')
         PY
+    - run: |
+        python3 - <<'PY'
+        p='app/src/main/java/com/africa/vpn/AfricaVpnService.java';x=open(p).read()
+        x=x.replace('\\"inbounds\\"','\\"dns\\":{\\"servers\\":[\\"8.8.8.8\\",\\"1.1.1.1\\"],\\"queryStrategy\\":\\"UseIPv4\\"},\\"inbounds\\"')
+        x=x.replace('\\"outbounds\\":[{\\"','\\"outbounds\\":[{\\"domainStrategy\\":\\"UseIPv4\\",\\"')
+        x=x.replace("udp: 'tcp'","udp: 'udp'");open(p,'w').write(x);print('dns' in x)
+        PY
     - uses: gradle/actions/setup-gradle@v3
     - run: gradle assembleDebug --stacktrace
     - uses: actions/upload-artifact@v4
