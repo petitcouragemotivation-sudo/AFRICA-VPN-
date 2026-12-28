@@ -196,6 +196,14 @@ jobs:
         x=x.replace('\\"inbounds\\"','\\"dns\\":{\\"servers\\":[\\"8.8.8.8\\",\\"1.1.1.1\\"],\\"queryStrategy\\":\\"UseIPv4\\"},\\"inbounds\\"')
         x=x.replace('\\"outbounds\\":[{\\"','\\"outbounds\\":[{\\"domainStrategy\\":\\"UseIPv4\\",\\"')
         x=x.replace("udp: 'tcp'","udp: 'udp'");open(p,'w').write(x);print('dns' in x)
+        x=x.replace('System.exit(0);','');x=x.replace('Process.killProcess(Process.myPid());','');x=x.replace('android.os.Process.killProcess(android.os.Process.myPid());','')
+        x=x.replace('\\"protocol\\":\\"vless\\"','\\"protocol\\":\\"vless\\",\\"domainStrategy\\":\\"UseIPv4\\"');x=x.replace('\\"protocol\\":\\"vmess\\"','\\"protocol\\":\\"vmess\\",\\"domainStrategy\\":\\"UseIPv4\\"');x=x.replace('\\"protocol\\":\\"trojan\\"','\\"protocol\\":\\"trojan\\",\\"domainStrategy\\":\\"UseIPv4\\"')
+        open(p,'w').write(x)
+        q=glob.glob('app/src/main/java/**/MainActivity.java',recursive=True)[0];m=open(q).read()
+        m=m.replace('System.exit(0);','');m=m.replace('Process.killProcess(Process.myPid());','')
+        m=m.replace('putBoolean("connected",true)','putBoolean("connected",true).putLong("connected_at",System.currentTimeMillis())')
+        m=m.replace('start=System.currentTimeMillis();refresh()','start=getSharedPreferences("cfg",0).getLong("connected_at",System.currentTimeMillis());refresh()')
+        open(q,'w').write(m)
         PY
     - uses: gradle/actions/setup-gradle@v3
     - run: gradle assembleDebug --stacktrace
