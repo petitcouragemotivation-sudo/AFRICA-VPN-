@@ -15,7 +15,7 @@ jobs:
         curl -L -o /tmp/hev.aar https://github.com/heiher/hev-socks5-tunnel/releases/download/2.19.0/hev-socks5-tunnel.aar
         rm -rf /tmp/aar;mkdir /tmp/aar;cd /tmp/aar;unzip -q /tmp/hev.aar;unzip -l classes.jar;cp jni/arm64-v8a/libhev-socks5-tunnel.so $GITHUB_WORKSPACE/app/src/main/jniLibs/arm64-v8a/;cp classes.jar $GITHUB_WORKSPACE/app/libs/hev.jar;cd $GITHUB_WORKSPACE
         curl -L -o app/libs/jsch.jar https://repo1.maven.org/maven2/com/github/mwiede/jsch/0.2.21/jsch-0.2.21.jar
-        printf "\ndependencies { implementation files('libs/jsch.jar','libs/hev.jar') }\n" >> app/build.gradle;cat app/build.gradle
+        printf "\ndependencies { implementation files('libs/hev.jar') }\n" >> app/build.gradle;cat app/build.gradle
         cat > $J/MainActivity.java <<'JAVA'
         package com.mrramsen.africavpn;
         import android.app.*;import android.content.*;import android.content.pm.*;import android.graphics.*;import android.graphics.drawable.*;import android.net.*;import android.os.*;import android.view.*;import android.widget.*;import org.json.*;import java.net.*;import java.util.*;
